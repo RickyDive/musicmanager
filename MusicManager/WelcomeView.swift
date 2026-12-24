@@ -88,3 +88,116 @@ struct WelcomeView: View {
         }
     }
 }
+
+
+/// Pannello «Novità» (2.6): si apre una sola volta, al primo avvio di una nuova versione principale (major.minor) **stabile**, e solo se per
+/// quella versione ci sono testi. Le versioni di correzione (2.6.1…), le beta e le build interne non lo mostrano; le loro note restano nel
+/// CHANGELOG su GitHub. Il primo avvio assoluto mostra solo il benvenuto. Si riapre da Aiuto ▸ Novità, anche nelle build interne.
+enum WhatsNew {
+    /// **Mettere a `true` solo nella build della versione stabile** (da `v2.6 - pulizia di fine release`). Con `false` (build interne e beta)
+    /// il pannello non compare da solo e non registra nulla: resta disponibile dal menu Aiuto per provarlo.
+    static let isStableRelease = true
+
+    /// Ultima versione principale per cui il pannello è stato mostrato (impostazione globale dell'app, non per utente).
+    private static let lastSeenKey = "whatsnew_last_seen"
+
+    /// Cronologia completa: apre il CHANGELOG del ramo `main` nel browser, solo al clic dell'utente (il file è in inglese).
+    static let changelogURL = URL(string: "https://github.com/RickyDive/musicmanager/blob/main/CHANGELOG.md")!
+
+    /// Punti per versione principale: icona SF e chiave dei testi (`whatsnew_<versione>_<nome>`), al massimo cinque. Una versione che
+    /// non compare qui non mostra il pannello da sola.
+    static let releases: [String: [(symbol: String, key: String)]] = [
+        "2.6": [
+            ("wand.and.stars", "whatsnew_2_6_wizard"),
+            ("metronome", "whatsnew_2_6_bpm"),
+            ("dumbbell", "whatsnew_2_6_powersong"),
+            ("books.vertical", "whatsnew_2_6_libraries"),
+            ("map", "whatsnew_2_6_runmap"),
+        ],
+    ]
+
+    /// Versione principale in uso («2.6» anche per 2.6.1).
+    static var currentKey: String {
+        let v = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? ""
+        return v.split(separator: ".").prefix(2).joined(separator: ".")
+    }
+
+    static var currentPoints: [(symbol: String, key: String)] { releases[currentKey] ?? [] }
+
+    /// All'avvio: build stabile, testi presenti e versione principale diversa dall'ultima vista (mai vista = aggiornamento da una
+    /// versione senza pannello, quindi si mostra).
+    static var shouldShowAtLaunch: Bool {
+        isStableRelease && !currentPoints.isEmpty && UserDefaults.standard.string(forKey: lastSeenKey) != currentKey
+    }
+
+    /// Primo avvio assoluto o pannello mostrato: la versione corrente conta come vista (solo nelle build stabili).
+    static func markSeen() {
+        guard isStableRelease else { return }
+        UserDefaults.standard.set(currentKey, forKey: lastSeenKey)
+    }
+
+    /// Mostra il pannello nel vetro, in primo piano (come il benvenuto). Da chiamare con `onNextRunLoop`.
+    @MainActor static func present() {
+        GlassModalPresenter.run { close in WhatsNewView(onClose: close) }
+    }
+}
+
+struct WhatsNewView: View {
+    let onClose: () -> Void
+
+    private var release: String {
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? ""
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 18) {
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: 76, height: 76)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(t("whatsnew_hello")).font(.system(size: 15))
+                    Text(AboutView.appName).font(.system(size: 30, weight: .bold))
+                    Text(t("welcome_release", release)).font(.system(size: 13)).foregroundStyle(.secondary)
+                }
+            }
+
+            Divider().padding(.vertical, 20)
+
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(Array(WhatsNew.currentPoints.enumerated()), id: \.offset) { _, item in
+                    HStack(alignment: .top, spacing: 14) {
+                        Image(systemName: item.symbol)
+                            .font(.system(size: 17))
+                            .foregroundStyle(.tint)
+                            .frame(width: 26)
+                        Text(.init(t(item.key)))
+                            .font(.system(size: 13.5))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+
+            // Cronologia completa a sinistra (si apre nel browser solo al clic) e OK a destra, sulla stessa linea centrale.
+            HStack(alignment: .center) {
+                Button { NSWorkspace.shared.open(WhatsNew.changelogURL) } label: {
+                    Text(t("whatsnew_changelog")).font(.system(size: 13))
+                }
+                .buttonStyle(.link)
+                .help(t("whatsnew_changelog_help"))
+                Spacer()
+                Button(t("button_ok")) { onClose() }
+                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.flatProminentRoomy)
+                    .controlSize(.large)
+            }
+            .padding(.top, 26)
+        }
+        .padding(30)
+        .frame(width: 580)
+        .fixedSize(horizontal: false, vertical: true)
+        // Esc chiude come OK (nel pannello di vetro non c'è altro modo di annullare).
+        .background(Button("") { onClose() }.keyboardShortcut(.cancelAction).opacity(0).frame(width: 0, height: 0))
+    }
+}

@@ -41,6 +41,8 @@ struct SettingsView: View {
     @State private var artworkCacheClearedJustNow = false
     /// Spazio occupato dalla cache delle copertine (byte), riletto all'apertura e dopo lo svuotamento.
     @State private var artworkCacheSize: UInt64 = 0
+    /// Brani nell'archivio dei BPM rilevati (`BPMCache`), riletto all'apertura e dopo lo svuotamento.
+    @State private var bpmCacheCount = 0
     /// Libreria condivisa di cui si chiede conferma della rimozione (nil = nessuna richiesta).
     @State private var pendingRemoveLibraryID: UUID?
     /// Vero mentre è visibile la richiesta di conferma di «Ripristina tutte le impostazioni».
@@ -100,8 +102,9 @@ struct SettingsView: View {
                             Image(systemName: item.icon).font(.system(size: 18))
                             Text(t(item.key)).font(.caption)
                         }
+                        .foregroundStyle(pane == item ? settings.chromeOnHighlightColor : Color.primary)   // sulla scheda scelta: bianco sul colore di Sistema, nero sul colore di selezione
                         .frame(width: 86, height: 46)
-                        .background(pane == item ? settings.highlightColor : Color.clear,
+                        .background(pane == item ? settings.chromeHighlightColor : Color.clear,
                                     in: RoundedRectangle(cornerRadius: 8))
                         .contentShape(Rectangle())
                     }
@@ -573,6 +576,16 @@ struct SettingsView: View {
                     artworkCacheClearedJustNow = true
                 }
             }
+            // Archivio dei BPM rilevati da Music Manager (2.6, Custom Wizard): provvisorio come i comandi di prova.
+            HStack {
+                Text(t("settings_bpm_cache_size", bpmCacheCount))
+                Spacer(minLength: 12)
+                Button(t("button_clear_bpm_cache")) {
+                    BPMCache.shared.clear()
+                    bpmCacheCount = BPMCache.shared.count
+                }
+            }
+            .onAppear { bpmCacheCount = BPMCache.shared.count }
         }
         .formStyle(.grouped)
     }
@@ -920,7 +933,7 @@ struct SettingsView: View {
                 Toggle("", isOn: $settings.checkDeviceUpdates)
                     .labelsHidden()
                     .toggleStyle(.switch)
-                    .controlSize(.small)
+                    .controlSize(.mini)
             }
             Text(t("devices_hint")).font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1129,7 +1142,7 @@ struct SettingsView: View {
                 Toggle("", isOn: $settings.mountRemoteLibrariesAtLaunch)
                     .labelsHidden()
                     .toggleStyle(.switch)
-                    .controlSize(.small)
+                    .controlSize(.mini)
                     .help(t("settings_mount_at_launch_help"))
             }
             if let p = remoteLoader.progress, p.inSettings {
@@ -1637,9 +1650,9 @@ fileprivate func selectionTonedColor(_ index: Int, _ tone: Double) -> Color {
     ns.getHue(&h, saturation: &sat, brightness: &br, alpha: &al)
     let t = CGFloat(tone)
     // Colore senza tinta (grafite): la saturazione non ha effetto (e salendo tenderebbe al rosso), quindi la barra va
-    // dal grigio quasi bianco (0) al grigio quasi nero (1), passando dal grafite originale a metà.
+    // dal grigio quasi bianco (0) al grigio molto scuro (1, luminosità 0,25: più scuro sparirebbe sul fondo della finestra scura), passando dal grafite originale a metà.
     if sat < 0.05 {
-        let grey = t < 0.5 ? br + (0.93 - br) * ((0.5 - t) * 2) : br - (br - 0.12) * ((t - 0.5) * 2)
+        let grey = t < 0.5 ? br + (0.93 - br) * ((0.5 - t) * 2) : br - (br - 0.25) * ((t - 0.5) * 2)
         return Color(.sRGB, white: Double(grey), opacity: 0.72)
     }
     // Sotto la metà si smorza la saturazione (fino al 12 % dell'originale); sopra si sale verso il massimo.
@@ -1692,9 +1705,10 @@ private struct SelectionColorSwatches: View {
                     let swatch = AppSettings.highlightSwatches[index]
                     let selected = active?.index == index
                     Button {
-                        storedBase = index
-                        // Cambiando colore si mantiene la tonalità scelta.
+                        // Cambiando colore si mantiene la tonalità scelta: va letta PRIMA di cambiare il colore base (dopo, `active` non
+                        // riconosce più il colore attuale e la tonalità tornava al centro).
                         let tone = active?.tone ?? 0.5
+                        storedBase = index
                         storedTone = tone
                         settings.highlightColor = selectionTonedColor(index, tone)
                     } label: {
@@ -1756,6 +1770,8 @@ private struct ToneSlider: View {
             .gesture(DragGesture(minimumDistance: 0).onChanged { g in
                 value = min(max(Double((g.location.x - inset) / span), 0), 1)
             })
+            // Doppio clic sul cursore: torna al centro (colore originale).
+            .simultaneousGesture(TapGesture(count: 2).onEnded { value = 0.5 })
         }
         .help(t("settings_highlight_tone_help"))
     }

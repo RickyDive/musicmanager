@@ -4,7 +4,7 @@
 
 A macOS app that transfers music, albums and playlists from the **Music** app library to a **Garmin** watch (Fenix, Forerunner, Edge…) over USB (MTP), and manages what is on the watch.
 
-> **Version 2.5.1.** Feedback is welcome: open an [Issue](https://github.com/RickyDive/musicmanager/issues/new/choose).
+> **Version 2.6.** Feedback is welcome: open an [Issue](https://github.com/RickyDive/musicmanager/issues/new/choose).
 > Independent project, not affiliated with or endorsed by Garmin or Apple.
 
 > **Scope:** music flows one way, from your Mac library to the device. The app never copies audio from a device and does not access other devices' libraries. See [docs/SCOPE.md](docs/SCOPE.md).
@@ -24,6 +24,9 @@ The app is not notarized (I don't have an Apple Developer account): on first lau
 - Sends tracks, albums, artists or whole playlists using an `Artist/Album/track` layout, verifies every file arrived and skips what is already there.
 - `.m3u8` playlists are recreated from scratch and verified on the device after sending.
 - **Custom Playlist**: build a playlist from any tab, save it to a file or to Music, send it to the watch.
+- **Custom Wizard**: a magic-wand button in the Custom Playlist builds a playlist for you from a duration (even from a PacePro), BPM or your running cadence, genres, keywords and limits per artist and album, from any library.
+- **PowerSongs**: mark the tracks you want whatever the rhythm (also from your Apple Music favorites); the Wizard spreads them along the playlist.
+- **Run Map**: open an activity exported from Garmin Connect (FIT, TCX or GPX file) or straight from the connected watch, and see the run's track on a map, with a slider that estimates which track of a playlist you were listening to at each point (see below).
 - Storage bar (System, Data, Maps, Services, Music, incoming selection) with tooltips; streaming-service storage is detected, never touched.
 - Artwork, mini player with AirPlay, remote libraries (SMB), deletion and cleanup of the Music folder.
 - **External Drive Libraries**: browse and send music kept in a folder on a USB drive, disk or network folder, with the app's own index (only formats your Garmin accepts; nothing is written to your files).
@@ -42,6 +45,9 @@ Menu **Help ▸ Copy Diagnostic Information**, then open an [Issue](https://gith
 2. Unlock the watch and set USB mode to MTP / "Storage".
 3. Unplug and reconnect the cable.
 
+## Podcasts and Full Disk Access
+To read Apple Podcasts, macOS requires the Full Disk Access permission (System Settings › Privacy & Security). Because the app is not notarized, macOS ties the permission to the exact build: after an update, or a new build, Music Manager can stay in the list with the switch on and still be refused. In that case switching it off and on is not enough: close the app, select it in the list, press “−”, add it again with “+” (switch on), then reopen the app and open the Podcasts tab. On macOS 27.3 the system may offer to choose only some folders: to read the podcasts choose “Ignore System Protections” (in the Italian system: «Ignora le protezioni di sistema») and confirm.
+
 ## Building from source
 ```bash
 brew install libmtp libusb xcodegen
@@ -50,8 +56,43 @@ open MusicManager.xcodeproj
 ```
 To build the DMG: `Scripts/build-release.sh` (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## Run Map
+**File ▸ Open Activity…** opens a separate window that shows the track of a run (or another activity) and matches it with a playlist: for every moment it estimates which track was playing.
+
+**Getting the file.** In Garmin Connect (web), open the activity, use the gear ▸ **Export Original**: it downloads a ZIP that contains the `.fit` file. Extract it and open it with File ▸ Open Activity… or drag it onto the window. The file stays where it is: it is not copied or saved.
+
+**From the watch.** **File ▸ Open Activity from Device…** lists the complete activity files in `Garmin/Activity` of the connected watch (sport icon, name, distance, time, newest first); the one you choose is copied to a temporary folder, opened and deleted as soon as it has been read. Nothing is written to the watch. If the cable is unplugged during the reading, the list says so and reads again by itself when the watch comes back (or with **Read again**).
+
+**Formats.** Besides FIT, TCX and GPX files are accepted. A GPX is treated as a recorded activity when time is on at least 90 % of its points and heart rate or cadence on at least 10 %; otherwise it is a race route (see the forecast below).
+
+**What it shows.**
+- The title is the activity type read from the file (Running, Trail, Treadmill…), with the start place when Apple Maps is on. The window title carries the file name.
+- A time slider with play and speed (×1, ×10, ×30, ×60, ×120), and for each point distance, pace, heart rate, cadence and the track playing with the stats of its stretch. Pace is always in km.
+- The playlist is chosen from a menu: the open Custom, a Music playlist or a device playlist. The **estimate** uses the playlist order and track durations, assuming they were played from the start, in order and without skips, starting at the beginning of the activity: a FIT activity has already been done, so there is no offset. Only the GPX forecast has an **offset** (in minutes, from the PacePro delay). Time is wall-clock: if the timer pauses, the music keeps playing. The watch does not record which tracks were played, so this is an estimate, not data.
+- **Music at ×1**: at ×1 speed, with a playlist chosen, the music really plays from the point you are at; moving the slider re-syncs it at once. Tracks from the Custom and Music with a readable file on the Mac play; streaming-only, protected and device-playlist tracks are skipped.
+
+**Race forecast (GPX).** Run Map also opens a `.gpx` route, such as the ones race organizers publish (File ▸ Open Activity…, or drag it in): either a FIT activity or a GPX route, never both. The route gets its times from a **PacePro profile** saved in the Runners panel of the Custom Playlist (chosen in a menu in the window; set and save the PacePro first). The profile's initial delay becomes the music offset, so you can simulate the playlist along the route: track by track, with elevation and grade instead of heart rate and cadence, total climb and descent in the header, and the route's points of interest drawn with their names. Beyond the PacePro distance the last pace is kept. Times, heart rate and cadence inside the GPX are ignored.
+
+**From the Custom Playlist.** While the Custom plays with PacePro on, double-click the bar with the runner figure in the player: the music pauses and Run Map opens from that exact point, in play at ×1, with the PacePro and the playlist of the Custom (the first time it asks for the GPX or FIT file, then it reuses the last one). With a FIT activity, the real run is shown and a note tells how far ahead or behind the PacePro it was at the distance reached. When you close the window the Custom resumes from where Run Map got to; edits made in the Custom meanwhile are taken into account the next time.
+
+**Kilometre markers.** A teal capsule «Km 1», «Km 2»… (the same look as in the Custom list) marks where the track completes each kilometre, on Apple Maps and on the simplified background; zooming out shows fewer of them. With a FIT activity opened from the Custom with PacePro on, each capsule also shows how far ahead or behind the PacePro you were at that point (e.g. «Km 3 · ahead 0:12»); nothing is shown when they match. Units follow the PacePro (km or mi), or Settings ▸ General ▸ Running unit.
+
+**Map.** By default the track is drawn on a simplified background, with no network. With **Apple Maps** on you get Apple's map and the **View** menu (Standard, Satellite, Hybrid). **Follow the track** tilts the map in 3D and turns it with the direction of travel: during playback the map ignores trackpad gestures, and you use the + / − buttons and the tilt slider (zoom from 60 to 1500 m); when paused the map is free. Without following, if you zoom in during playback, the map keeps the marker at the centre and scrolls under it (no rotation). On the satellite views ×60 and ×120 are not available while following the track (without following all speeds are allowed), and in 3D the track may vanish near the camera or look thicker in the distance. The photorealistic 3D of the satellite views is drawn by MapKit: with a slow or unstable network it may, in rare cases, hit an internal MapKit error and close the app (seen in testing while pausing and once, in a development build, while resizing the window with «Follow the track» on Satellite; not repeated in the release build).
+
+**Privacy.** GPS points stay in memory: they never go to logs, files or other servers. With Apple Maps on, Apple receives the tile requests of the area (much more data with satellite) and, for the title, **only the start and finish points rounded to about 1 km**; never the route. With the map off nothing from the file leaves the Mac; to show the name of the recording watch from its product code, Run Map may download Garmin's public list of devices (the one already used for device pictures; nothing from your file is sent).
+
 ## Privacy
 The app sends no data to servers of its own. Optional feature (off by default): the check for the watch's software and maps updates asks Garmin's servers whether a new version exists, sending the contents of `GarminDevice.xml` through an undocumented service. The app asks for your consent the first time a watch is connected, and you can change it in Settings.
+
+## What is new in 2.6
+- **Custom Wizard**: builds a Custom Playlist from a duration (even from a PacePro), BPM with tolerance or your cadence taken from your runs, genres, keywords in title and artist, limits per artist and album; works on any library; replace a single track of the result.
+- **PowerSongs**: tracks you want whatever the rhythm, recognised across libraries, filter in the Songs list, import from your Apple Music favorites (File ▸ Import Favorites as PowerSongs…).
+- **Run Map**: your activities (FIT, TCX, GPX) on a map with the music along the track, Garmin-style dial, kilometre markers, 3D «Follow the track», race forecast from a GPX route, open from the Custom Playlist or straight from the watch.
+- **What's New panel** at the first launch of a new major version (Help ▸ What's New in This Version).
+- **Podcasts**: clearer note on Full Disk Access, including macOS 27.3.
+- **Fix**: «Interface uses the selection color» now applies to the whole top bar of Settings and to the Custom tools of the main window.
+
+Release text: [docs/RELEASE-NOTES-2.6.md](docs/RELEASE-NOTES-2.6.md).
 
 ## What is new in 2.5.1
 - **Fix**: crash when dragging the player's progress bar; clear message when the network drops while a remote library is being copied.
@@ -82,7 +123,7 @@ Release text: [docs/RELEASE-NOTES-2.5.md](docs/RELEASE-NOTES-2.5.md).
 
 **Good to know:** with remote libraries the first read is slow and later opens are instant; typing in lists positions only on the first letter there, so use the magnifier search. With two shares of the same name the Finder can keep an empty «ghost» entry after unmounting (`killall Finder` or a restart clears it). The software update check follows Garmin's staged distribution, as Garmin Express does.
 
-**Known limits:** not tested on macOS 26 (developed and tested on macOS 27); not notarized (see [docs/INSTALL.md](docs/INSTALL.md) if the first launch is blocked); lossless formats are not converted or sent; playlists found in a drive folder are not imported; very old AirPlay receivers may be refused by macOS itself; playlist files as `.m3u` for a device that declares only M3U could not be tested.
+**Known limits:** not tested on macOS 26 (developed and tested on macOS 27.3 and 27.3.1); not notarized (see [docs/INSTALL.md](docs/INSTALL.md) if the first launch is blocked); lossless formats are not converted or sent; playlists found in a drive folder are not imported; very old AirPlay receivers may be refused by macOS itself; playlist files as `.m3u` for a device that declares only M3U could not be tested.
 
 Full history: [CHANGELOG.md](CHANGELOG.md). Release text: [docs/RELEASE-NOTES-2.3.md](docs/RELEASE-NOTES-2.3.md).
 

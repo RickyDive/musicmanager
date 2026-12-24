@@ -372,6 +372,37 @@ enum AppleMusicScripting {
         return data.count > 64 ? data : nil
     }
 
+    // MARK: - Preferiti (2.6)
+
+    private static let favoritesQueue = DispatchQueue(label: "musicmanager.favorites", qos: .userInitiated)
+
+    /// ID persistenti (decimali, come `LocalTrack.id`) dei brani «preferiti» (stella) di Musica. Se Musica non è aperta la avvia
+    /// (chi chiama controlla `isMusicRunning` quando non vuole). Lettura rapida (frazioni di secondo anche con centinaia di brani).
+    static func favoriteTrackIDs() async throws -> [String] {
+        try await withCheckedThrowingContinuation { cont in
+            favoritesQueue.async {
+                do { cont.resume(returning: try favoriteTrackIDsSync()) } catch { cont.resume(throwing: error) }
+            }
+        }
+    }
+
+    private static func favoriteTrackIDsSync() throws -> [String] {
+        let script = """
+        tell application "Music"
+            return persistent ID of (every track of library playlist 1 whose favorited is true)
+        end tell
+        """
+        guard let d = try run(script) else { return [] }
+        var hex: [String] = []
+        if d.numberOfItems > 0 {
+            for i in 1...d.numberOfItems { if let s = d.atIndex(i)?.stringValue { hex.append(s) } }
+        } else if let s = d.stringValue, !s.isEmpty {
+            hex = [s]
+        }
+        // In AppleScript l'ID persistente è esadecimale (16 cifre); l'app usa il numero decimale.
+        return hex.compactMap { UInt64($0, radix: 16).map { String($0) } }
+    }
+
     @discardableResult
     private static func run(_ script: String) throws -> NSAppleEventDescriptor? {
         guard let appleScript = NSAppleScript(source: script) else {

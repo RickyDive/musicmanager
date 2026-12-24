@@ -474,6 +474,29 @@ enum DeviceImageService {
         return nil
     }
 
+    /// Nomi dei prodotti Garmin dai codici di prodotto di un file FIT («file_id», «device_info»): il part number dell'elenco ha la forma `006-B4954-00`
+    /// e il numero in mezzo è il codice del prodotto. Usa l'elenco del Connect IQ Store (cache di 7 giorni o, se manca, scaricato: è l'elenco pubblico
+    /// dei dispositivi, nessun dato del file). Solo i dispositivi dell'elenco (orologi): i sensori restano senza nome.
+    static func productNames(forProducts ids: Set<Int>) async -> [Int: String] {
+        guard !ids.isEmpty, let data = await deviceTypesData(), let json = try? JSONSerialization.jsonObject(with: data) else { return [:] }
+        var entries: [[String: Any]] = []
+        if let array = json as? [[String: Any]] {
+            entries = array
+        } else if let dict = json as? [String: Any] {
+            for value in dict.values { if let array = value as? [[String: Any]] { entries = array; break } }
+        }
+        var names: [Int: String] = [:]
+        for entry in entries {
+            guard let name = entry["name"] as? String, let partText = entry["partNumber"] as? String else { continue }
+            for part in partText.split(whereSeparator: { ",; ".contains($0) }) {
+                let pieces = part.split(separator: "-")
+                guard pieces.count >= 2, let id = Int(pieces[1].drop(while: { $0.isLetter })), ids.contains(id), names[id] == nil else { continue }
+                names[id] = name.replacingOccurrences(of: "®", with: "").replacingOccurrences(of: "™", with: "")
+            }
+        }
+        return names
+    }
+
     /// Scarica (o legge dalla cache locale, valida 7 giorni) il JSON dell'elenco dispositivi.
     private static func deviceTypesData() async -> Data? {
         let file = cacheFolder.appendingPathComponent("deviceTypes.json")

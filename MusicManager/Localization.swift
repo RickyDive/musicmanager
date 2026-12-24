@@ -104,6 +104,16 @@ func t(_ key: String, _ args: CVarArg...) -> String {
     return String(format: template, arguments: args)
 }
 
+/// Come `t`, ma con la forma singolare (`<chiave>_one`) quando `n == 1` e la chiave esiste. Gli argomenti sono gli stessi
+/// per le due forme: `n` va ripetuto tra gli argomenti se il testo lo mostra (`%d`).
+func tn(_ key: String, _ n: Int, _ args: CVarArg...) -> String {
+    let lang = LocalizationStore.language
+    let chosen = (n == 1 && L.table[key + "_one"] != nil) ? key + "_one" : key
+    let template = L.table[chosen]?[lang] ?? L.table[chosen]?[.en] ?? chosen
+    guard !args.isEmpty else { return template }
+    return String(format: template, arguments: args)
+}
+
 // MARK: - Tabella traduzioni
 
 private enum L {
@@ -370,6 +380,520 @@ private enum L {
         ],
         "no_results": [
             .it: "Nessun risultato", .en: "No results"
+        ],
+        "wizard_replace_power_count": [
+            .it: "%d PowerSong tra cui scegliere. Una già nel risultato (⇄) si scambia di posto con questa.",
+            .en: "%d PowerSongs to choose from. One already in the result (⇄) swaps places with this one."
+        ],
+        "wizard_replace_delta_help": [
+            .it: "Differenza di durata rispetto al brano che sostituisce, in minuti:secondi: la playlist diventa più lunga (+) o più corta (−) di tanto.",
+            .en: "Duration difference from the track it replaces, in minutes:seconds: the playlist gets longer (+) or shorter (−) by that much."
+        ],
+        "wizard_replace_power_count_more": [
+            .it: "%d di %d PowerSong (quelle già nel risultato, ⇄, per prime; poi le più vicine per durata). Una già nel risultato si scambia di posto con questa.",
+            .en: "%d of %d PowerSongs (the ones already in the result, ⇄, first; then the closest in length). One already in the result swaps places with this one."
+        ],
+        "wizard_replace_power_none": [
+            .it: "Nessun'altra PowerSong segnata da usare.", .en: "No other marked PowerSong to use."
+        ],
+        "wizard_replace_power_swap_help": [
+            .it: "Già nel risultato: le due PowerSong si scambiano di posto.", .en: "Already in the result: the two PowerSongs swap places."
+        ],
+        "tooltip_powersong_filter": [
+            .it: "Mostra solo le PowerSong", .en: "Show only PowerSongs"
+        ],
+        "tooltip_powersong_filter_on": [
+            .it: "Solo PowerSong (clicca per mostrare tutti i brani). Un brano a cui togli il segno resta in elenco finché non spegni il filtro.",
+            .en: "PowerSongs only (click to show all tracks). A track you remove from the PowerSongs stays in the list until you turn the filter off."
+        ],
+        "wizard_short_powersong": [
+            .it: "PowerSong", .en: "PowerSong"
+        ],
+        "wizard_powersong_help": [
+            .it: "Quante PowerSong inserire nella playlist. Sono scelte a caso tra quelle che hai segnato: non seguono BPM, generi, parole chiave né limiti per artista e album, ma contano nella durata e nel massimo di brani. Si distribuiscono a intervalli regolari tra gli altri brani. Con «Componi di nuovo» restano le stesse (anche dopo una sostituzione): al loro posto se il numero non cambia; se lo aumenti se ne aggiungono altre e si ridistribuiscono a intervalli regolari nell'ordine di prima; se lo riduci si tolgono le ultime e si ridistribuiscono. Per estrarne di nuove porta il numero a 0 e ricomponi.",
+            .en: "How many PowerSongs to put in the playlist. They are picked at random among the ones you marked: they ignore BPM, genres, keywords and the artist and album limits, but they count in the duration and in the maximum number of tracks. They are spread at regular intervals among the other tracks. With «Compose again» they stay the same (also after a replacement): in the same place if the number does not change; if you raise it more are added and all are spread again at regular intervals in the previous order; if you lower it the last ones are dropped and the rest are spread again. To draw new ones set the number to 0 and compose again."
+        ],
+        "wizard_powersong_none_help": [
+            .it: "Nessuna PowerSong segnata in questa libreria. Segna un brano dal menu del brano («Segna come PowerSong»).",
+            .en: "No PowerSong marked in this library. Mark a track from its menu («Mark as PowerSong»)."
+        ],
+        "wizard_av_note_powersong": [
+            .it: "%d PowerSong", .en: "%d PowerSong"
+        ],
+        "wizard_av_note_powersong_one": [
+            .it: "%d PowerSong", .en: "%d PowerSong"
+        ],
+        "wizard_avail_powersong": [
+            .it: "%d PowerSong segnate nella libreria: si inseriscono con la tendina «PowerSong».",
+            .en: "%d PowerSongs marked in the library: they are inserted with the «PowerSong» drop-down."
+        ],
+        "wizard_avail_powersong_one": [
+            .it: "%d PowerSong segnata nella libreria: si inserisce con la tendina «PowerSong».",
+            .en: "%d PowerSong marked in the library: it is inserted with the «PowerSong» drop-down."
+        ],
+        "wizard_d_power": [
+            .it: "PowerSong %d", .en: "PowerSong %d"
+        ],
+        "wizard_d_power_of": [
+            .it: "PowerSong %d/%d", .en: "PowerSong %d/%d"
+        ],
+        "tooltip_player_powersong": [
+            .it: "Doppio clic: segna o togli come PowerSong", .en: "Double-click: mark or remove as PowerSong"
+        ],
+        "powersong_help": [
+            .it: "PowerSong", .en: "PowerSong"
+        ],
+        "menu_powersong_add": [
+            .it: "Segna come PowerSong", .en: "Mark as PowerSong"
+        ],
+        "menu_powersong_remove": [
+            .it: "Togli da PowerSong", .en: "Remove from PowerSongs"
+        ],
+        "menu_powersong_add_n": [
+            .it: "Segna come PowerSong (%d brani)", .en: "Mark as PowerSong (%d tracks)"
+        ],
+        "menu_powersong_remove_n": [
+            .it: "Togli da PowerSong (%d brani)", .en: "Remove from PowerSongs (%d tracks)"
+        ],
+        "wizard_test_invalid": [
+            .it: "Valori non validi: durata come h:mm (o minuti), BPM, tolleranza, massimo brani, ripetizioni e durata minima come numeri interi.",
+            .en: "Invalid values: duration as h:mm (or minutes), BPM, tolerance, maximum tracks, repeats and minimum length as whole numbers."
+        ],
+        "wizard_field_bpm": [
+            .it: "BPM dei brani (tempo musicale). Per correre a una cadenza di X passi/min scegli X; con ½ e ×2 vanno bene anche i brani a metà o al doppio.",
+            .en: "BPM of the tracks (musical tempo). To run at a cadence of X steps/min choose X; with ½ and ×2 tracks at half or double tempo also match."
+        ],
+        "wizard_field_tolerance": [
+            .it: "Tolleranza BPM (±)", .en: "BPM tolerance (±)"
+        ],
+        "wizard_field_genres": [
+            .it: "Generi: scegli uno o più generi della libreria; senza scelte valgono tutti",
+            .en: "Genres: pick one or more genres of the library; with none picked, all count"
+        ],
+        "wizard_pace_mi_help": [
+            .it: "Passo di corsa previsto, in min:sec per miglio (es. 8:50). Serve a suggerire la cadenza dai tuoi allenamenti registrati nei file FIT",
+            .en: "Expected running pace, in min:sec per mile (e.g. 8:50). Used to suggest a cadence from your workouts recorded in FIT files"
+        ],
+        "wizard_pace_km_help": [
+            .it: "Passo di corsa previsto, in min:sec per chilometro (es. 5:30). Serve a suggerire la cadenza dai tuoi allenamenti registrati nei file FIT",
+            .en: "Expected running pace, in min:sec per kilometre (e.g. 5:30). Used to suggest a cadence from your workouts recorded in FIT files"
+        ],
+        "wizard_play_help": [.it: "Ascolta il brano", .en: "Play the track"],
+        "wizard_pause_help": [.it: "Metti in pausa", .en: "Pause"],
+        "wizard_search_title": [.it: "Titolo", .en: "Title"],
+        "wizard_search_artist": [.it: "Artista", .en: "Artist"],
+        "wizard_search_in_title": [.it: "Cerca nel titolo", .en: "Search in the title"],
+        "wizard_search_in_artist": [.it: "Cerca nell'artista", .en: "Search in the artist"],
+        "wizard_search_placeholder": [.it: "Parole chiave", .en: "Keywords"],
+        "wizard_search_help": [
+            .it: "Scrivi una parola o una frase e confermala con virgola, Invio o uno spazio seguito da una breve pausa: diventa una capsula (× per toglierla). Il Wizard usa solo i brani il cui titolo contiene almeno una parola del titolo. Cambiando con «Artista» il campo si svuota per le parole dell'artista, mentre quelle del titolo restano memorizzate; con entrambe vale titolo E artista (es. «Love» nel titolo e «Prince» nell'artista: i brani di Prince con Love nel titolo). Con parole nell'artista il limite per artista e album non vale.",
+            .en: "Type a word or a phrase and confirm it with a comma, Return or a space followed by a short pause: it becomes a capsule (× removes it). The Wizard only uses tracks whose title contains at least one title word. Switching to «Artist» empties the field for the artist words while the title ones stay stored; with both, title AND artist must match (e.g. «Love» in the title and «Prince» in the artist: Prince tracks with Love in the title). With artist words the per-artist and album limit does not apply."
+        ],
+        "wizard_repeats_forced_help": [
+            .it: "Nessun limite con la ricerca per artista: svuotando la ricerca, o cercando nel titolo, torna il valore scelto",
+            .en: "No limit with the artist search: clear the search, or search in the title, to get the chosen value back"
+        ],
+        "wizard_repeats_help": [
+            .it: "Quante volte lo stesso artista o lo stesso album può comparire nella playlist; «∞» = nessun limite",
+            .en: "How many times the same artist or album can appear in the playlist; “∞” = no limit"
+        ],
+        "wizard_repeats_none": [.it: "Nessun limite", .en: "No limit"],
+        "wizard_genres_all": [.it: "Tutti i generi", .en: "All genres"],
+        "wizard_genres_none": [.it: "(senza genere)", .en: "(no genre)"],
+        "wizard_genres_search": [.it: "Cerca un genere…", .en: "Search genres…"],
+        "wizard_genres_nomatch": [.it: "Nessun genere trovato", .en: "No genre found"],
+        "wizard_genres_selected": [.it: "%d selezionati", .en: "%d selected"],
+        "wizard_genres_select_visible": [.it: "Seleziona i visibili", .en: "Select visible"],
+        "wizard_genres_clear": [.it: "Nessuno", .en: "None"],
+        "wizard_genres_close": [.it: "Chiudi", .en: "Close"],
+        "wizard_field_max_tracks": [
+            .it: "Massimo brani", .en: "Maximum tracks"
+        ],
+        "wizard_field_repeats": [
+            .it: "Max per artista e album", .en: "Max per artist and album"
+        ],
+        "wizard_field_min_length": [
+            .it: "Durata minima del brano (m:ss)", .en: "Minimum track length (m:ss)"
+        ],
+        "wizard_stop_duration": [
+            .it: "durata raggiunta", .en: "duration reached"
+        ],
+        "wizard_stop_track_limit": [
+            .it: "limite di brani raggiunto", .en: "track limit reached"
+        ],
+        "wizard_stop_exhausted": [
+            .it: "brani esauriti prima della durata: allarga la fascia BPM, i generi o le ripetizioni",
+            .en: "ran out of tracks before the duration: widen the BPM range, the genres or the repeats"
+        ],
+        "wizard_stop_analysis_limit": [
+            .it: "tetto di brani analizzati raggiunto", .en: "analysed-tracks cap reached"
+        ],
+        "wizard_stop_analysis_limit_left": [
+            .it: "tetto di brani analizzati raggiunto: restano circa %d brani da analizzare; premi «Componi di nuovo» per proseguire",
+            .en: "analysed-tracks cap reached: about %d tracks are still to be analysed; press «Compose again» to continue"
+        ],
+        "wizard_stop_analysis_limit_left_one": [
+            .it: "tetto di brani analizzati raggiunto: resta circa %d brano da analizzare; premi «Componi di nuovo» per proseguire",
+            .en: "analysed-tracks cap reached: about %d track is still to be analysed; press «Compose again» to continue"
+        ],
+        "wizard_stop_time_limit": [
+            .it: "tetto di tempo raggiunto", .en: "time cap reached"
+        ],
+        "wizard_stop_time_limit_left": [
+            .it: "tetto di tempo raggiunto: restano circa %d brani da analizzare; premi «Componi di nuovo» per proseguire (quelli già analizzati non si rifanno)",
+            .en: "time cap reached: about %d tracks are still to be analysed; press «Compose again» to continue (tracks already analysed are not redone)"
+        ],
+        "wizard_stop_time_limit_left_one": [
+            .it: "tetto di tempo raggiunto: resta circa %d brano da analizzare; premi «Componi di nuovo» per proseguire (quelli già analizzati non si rifanno)",
+            .en: "time cap reached: about %d track is still to be analysed; press «Compose again» to continue (tracks already analysed are not redone)"
+        ],
+        "wizard_stop_cancelled": [
+            .it: "interrotto da te", .en: "cancelled by you"
+        ],
+        "wizard_title": [
+            .it: "Custom Wizard", .en: "Custom Wizard"
+        ],
+        "wizard_intro": [
+            .it: "Compone una Custom Playlist dai brani della libreria locale (%d), per durata e BPM.\nI brani si aggiungono alla Custom solo con «Aggiungi».",
+            .en: "Builds a Custom Playlist from the local library tracks (%d), by duration and BPM.\nTracks are added to the Custom only with «Add»."
+        ],
+        "wizard_field_include_existing": [
+            .it: "La durata comprende i brani già presenti", .en: "The duration includes the tracks already there"
+        ],
+        "wizard_no_tracks": [
+            .it: "La libreria è vuota: non ci sono brani da cui comporre.",
+            .en: "The library is empty: there are no tracks to compose from."
+        ],
+        "wizard_intro_library": [
+            .it: "Compone una Custom Playlist dai brani della libreria «%@» (%d), per durata e BPM.\nI brani si aggiungono alla Custom solo con «Aggiungi».",
+            .en: "Builds a Custom Playlist from the tracks of the library “%@” (%d), by duration and BPM.\nTracks are added to the Custom only with «Add»."
+        ],
+        "wizard_speed_measuring": [
+            .it: "Verifica della velocità della libreria…",
+            .en: "Checking the speed of the library…"
+        ],
+        "wizard_speed_slow": [
+            .it: "Analisi BPM non disponibile per carenza di rete (%.1f s per brano): si usano solo i brani con BPM già noto.",
+            .en: "BPM analysis not available because of the slow network (%.1f s per track): only tracks with a known BPM are used."
+        ],
+        "wizard_speed_unreachable": [
+            .it: "I file della libreria non sono raggiungibili: analisi BPM non disponibile, si usano solo i brani con BPM già noto.",
+            .en: "The library files cannot be reached: BPM analysis not available, only tracks with a known BPM are used."
+        ],
+        "wizard_avail_unknown_no_analysis": [
+            .it: "%d brani senza BPM noto non sono contati e non verranno analizzati.",
+            .en: "%d tracks with no known BPM are not counted and will not be analysed."
+        ],
+        "wizard_avail_unknown_no_analysis_one": [
+            .it: "%d brano senza BPM noto non è contato e non verrà analizzato.",
+            .en: "%d track with no known BPM is not counted and will not be analysed."
+        ],
+        "wizard_not_analysed": [
+            .it: "%d brani senza BPM noto non analizzati: libreria lenta o non raggiungibile.",
+            .en: "%d tracks with no known BPM were not analysed: slow or unreachable library."
+        ],
+        "wizard_not_analysed_one": [
+            .it: "%d brano senza BPM noto non analizzato: libreria lenta o non raggiungibile.",
+            .en: "%d track with no known BPM was not analysed: slow or unreachable library."
+        ],
+        "wizard_transfer_slow": [
+            .it: "Copiare sul dispositivo brani di questa libreria richiederà più tempo: la rete è lenta.",
+            .en: "Copying tracks from this library to the device will take longer: the network is slow."
+        ],
+        "wizard_pace_active": [
+            .it: "PacePro attivo nella finestra principale%@: gara %@ + ritardo %d min. Con il margine indicato la durata sarebbe %@.",
+            .en: "PacePro active in the main window%@: race %@ + delay %d min. With the margin shown the duration would be %@."
+        ],
+        "wizard_pace_note_short": [
+            .it: "PacePro «%@»: gara %@\nmargine %@ + ritardo %d min", .en: "PacePro “%@”: race %@\nmargin %@ + delay %d min"
+        ],
+        "wizard_pace_active_short": [
+            .it: "PacePro attivo%@: gara %@\nritardo %d min → durata %@", .en: "PacePro active%@: race %@\ndelay %d min → duration %@"
+        ],
+        "wizard_fit_hint_empty_short": [.it: "Scrivi un passo (m:ss)", .en: "Enter a pace (m:ss)"],
+        "wizard_pace_use": [.it: "Usa", .en: "Use"],
+        "wizard_fit_pace": [.it: "Passo al km", .en: "Pace per km"],
+        "wizard_fit_pace_mi": [.it: "Passo al miglio", .en: "Pace per mile"],
+        "wizard_fit_suggest": [
+            .it: "Cadenza %d passi/min dai tuoi allenamenti (%d giri, %d attività)", .en: "Cadence %d spm from your runs (%d laps, %d activities)"
+        ],
+        "wizard_fit_use": [.it: "Usa come BPM", .en: "Use as BPM"],
+        "wizard_fit_hint_empty": [
+            .it: "Scrivi il passo (m:ss) o richiama un PacePro: suggerisce la cadenza dai tuoi allenamenti.",
+            .en: "Enter a pace (m:ss) or recall a PacePro: suggests the cadence from your runs."
+        ],
+        "wizard_fit_hint_slow": [
+            .it: "Oltre %@ non ci sono dati sufficienti.", .en: "Not enough data beyond %@."
+        ],
+        "wizard_fit_hint_none": [
+            .it: "Dati insufficienti a questo passo.", .en: "Not enough data at this pace."
+        ],
+        "wizard_replace_help": [.it: "Sostituisci questo brano", .en: "Replace this track"],
+        "wizard_replace_count": [
+            .it: "%d brani adatti, i più vicini al BPM scelto per primi", .en: "%d suitable tracks, closest to the chosen BPM first"
+        ],
+        "wizard_replace_count_one": [
+            .it: "1 brano adatto", .en: "1 suitable track"
+        ],
+        "wizard_replace_count_more": [
+            .it: "I primi %d di %d brani adatti, i più vicini al BPM scelto per primi",
+            .en: "The first %d of %d suitable tracks, closest to the chosen BPM first"
+        ],
+        "wizard_replace_none_nobpm": [
+            .it: "Nessun altro brano adatto. Brani disponibili: %d; scartati dai limiti di artista e album: %d; scartati dalla durata: %d.",
+            .en: "No other suitable track. Available tracks: %d; skipped for the artist and album limits: %d; skipped for the duration: %d."
+        ],
+        "wizard_replace_none": [
+            .it: "Nessun altro brano adatto. Brani in fascia con BPM noto: %d; scartati dai limiti di artista e album: %d; scartati dalla durata: %d.",
+            .en: "No other suitable track. Tracks in range with a known BPM: %d; skipped for the artist and album limits: %d; skipped for the duration: %d."
+        ],
+        "wizard_tempo_half_help": [
+            .it: "Brano a metà tempo: il suo BPM è la metà della cadenza scelta", .en: "Half-tempo track: its BPM is half of the chosen cadence"
+        ],
+        "wizard_tempo_double_help": [
+            .it: "Brano al doppio del tempo: il suo BPM è il doppio della cadenza scelta", .en: "Double-tempo track: its BPM is twice the chosen cadence"
+        ],
+        "wizard_duration_help": [.it: "Ore e minuti (1:30), oppure solo minuti (90). Uscendo dal campo viene scritta come ore:minuti.",
+                                 .en: "Hours and minutes (1:30), or just minutes (90). When you leave the field it is rewritten as hours:minutes."],
+        "wizard_short_duration": [.it: "Durata", .en: "Duration"],
+        "wizard_short_margin": [.it: "Margine", .en: "Margin"],
+        "wizard_short_margin_help": [.it: "Margine in più sul tempo del PacePro (%), usato quando si richiama o si usa un PacePro.",
+                                     .en: "Extra margin on the PacePro time (%), used when a PacePro is recalled or applied."],
+        "wizard_short_max_tracks": [.it: "Max brani", .en: "Max tracks"],
+        "wizard_short_min_length": [.it: "Durata min.", .en: "Min length"],
+        "wizard_short_genres": [.it: "Filtri", .en: "Filters"],
+        "wizard_short_tempo": [.it: "Tempo", .en: "Tempo"],
+        "wizard_tempo_help": [
+            .it: "Quali brani valgono per il BPM scelto: solo quelli al BPM, oppure anche quelli a metà tempo (½) e a doppio tempo (×2).",
+            .en: "Which tracks match the chosen BPM: only those at that BPM, or also half-tempo (½) and double-tempo (×2) tracks."
+        ],
+        "wizard_tempo_single_short": [.it: "Solo BPM", .en: "BPM only"],
+        "wizard_tempo_double_short": [.it: "BPM · ½ · ×2", .en: "BPM · ½ · ×2"],
+        "wizard_tempo_single": [.it: "Solo il BPM scelto", .en: "Only the chosen BPM"],
+        "wizard_tempo_double": [.it: "BPM scelto, metà (½) e doppio (×2)", .en: "Chosen BPM, half (½) and double (×2)"],
+        "wizard_av_band": [.it: "In fascia: %d (%@)", .en: "In range: %d (%@)"],
+        "wizard_av_direct": [.it: "al BPM scelto: %d (%@)", .en: "at chosen BPM: %d (%@)"],
+        "wizard_av_usable": [.it: "con i limiti: %d (%@)", .en: "with limits: %d (%@)"],
+        "wizard_av_note_max": [.it: "limite di %d brani attivo", .en: "limit of %d tracks applies"],
+        "wizard_av_note_unknown": [.it: "%d senza BPM, analizzati componendo", .en: "%d without BPM, analysed while composing"],
+        "wizard_av_note_unknown_no_analysis": [.it: "%d senza BPM, non analizzati", .en: "%d without BPM, not analysed"],
+        "wizard_av_note_uncertain": [.it: "%d con esito incerto, non usati", .en: "%d with an uncertain result, not used"],
+        "wizard_av_custom": [
+            .it: "Nella Custom: %d brani (%@), max %d per artista e %d per album",
+            .en: "In the Custom: %d tracks (%@), max %d per artist and %d per album"
+        ],
+        "wizard_av_custom_one": [
+            .it: "Nella Custom: %d brano (%@), max %d per artista e %d per album",
+            .en: "In the Custom: %d track (%@), max %d per artist and %d per album"
+        ],
+        "wizard_av_custom_atlimit": [.it: "%d artisti al limite", .en: "%d artists at the limit"],
+        "wizard_short_bpm": [.it: "BPM brani", .en: "Track BPM"],
+        "wizard_short_tolerance": [.it: "Tolleranza", .en: "Tolerance"],
+        "wizard_pace_recall": [.it: "Richiama PacePro", .en: "Recall PacePro"],
+        "wizard_pace_recall_help": [
+            .it: "Compila la durata con un profilo salvato del Running Tool: ritardo iniziale + tempo di gara con il margine indicato",
+            .en: "Fills the duration from a saved Running Tool profile: start delay + race time with the margin shown"
+        ],
+        "wizard_pace_none": [
+            .it: "Nessun profilo PacePro salvato con frazioni valide (si salvano dal pannello Running Tool)",
+            .en: "No saved PacePro profile with valid splits (save them from the Running Tool panel)"
+        ],
+        "wizard_pace_margin": [.it: "margine", .en: "margin"],
+        "wizard_pace_note": [
+            .it: "PacePro «%@»: gara %@ + margine %@ + ritardo %d min, arrotondato al minuto più 1 minuto di tolleranza.",
+            .en: "PacePro “%@”: race %@ + margin %@ + delay %d min, rounded up to the minute plus 1 minute of tolerance."
+        ],
+        "wizard_existing_duration": [
+            .it: "Durata già nella Custom: %@.", .en: "Duration already in the Custom: %@."
+        ],
+        "wizard_existing_repeats": [
+            .it: "Nella Custom il massimo di brani per artista è %d e per album è %d.",
+            .en: "In the Custom the most tracks by one artist is %d and by one album is %d."
+        ],
+        "wizard_existing_none": [
+            .it: "La Custom ha già %@: nessun brano da aggiungere.", .en: "The Custom already has %@: no tracks to add."
+        ],
+        "wizard_existing_none_more": [
+            .it: "La Custom ha già %@ (%@ più dei %@ richiesti): nessun brano da aggiungere.",
+            .en: "The Custom already has %@ (%@ more than the %@ requested): no tracks to add."
+        ],
+        "wizard_existing_none_hint": [
+            .it: "Per aggiungerne, alza la durata o spegni la casella «La durata comprende i brani già presenti».",
+            .en: "To add some, raise the duration or turn off “The duration includes the tracks already there”."
+        ],
+        "wizard_existing_missing": [
+            .it: "Mancano %@ per arrivare a %@.", .en: "%@ missing to reach %@."
+        ],
+        "wizard_existing_atlimit": [
+            .it: "Con il limite %d, %d artisti della Custom sono già al limite e non ricevono altri brani.",
+            .en: "With the limit of %d, %d artists in the Custom are already at the limit and get no more tracks."
+        ],
+        "wizard_in_custom": [
+            .it: "%d brani sono già nella Custom: esclusi dalla scelta.",
+            .en: "%d tracks are already in the Custom: left out of the selection."
+        ],
+        "wizard_in_custom_one": [
+            .it: "%d brano è già nella Custom: escluso dalla scelta.",
+            .en: "%d track is already in the Custom: left out of the selection."
+        ],
+        "wizard_avail_calculating": [
+            .it: "Calcolo dei brani disponibili…", .en: "Counting the available tracks…"
+        ],
+        "wizard_usebpm_on_help": [
+            .it: "BPM attivo: i brani si scelgono nella fascia BPM. Clic per spegnerlo: il BPM non conta più (niente fascia, niente metà e doppio, niente analisi dei file) e si sceglie solo per generi, parole chiave, durata e limiti, utile per cercare un artista.",
+            .en: "BPM on: tracks are chosen within the BPM range. Click to turn it off: BPM no longer matters (no range, no half and double, no file analysis) and tracks are chosen only by genre, keywords, duration and limits, useful to search for an artist."
+        ],
+        "wizard_usebpm_off_help": [
+            .it: "BPM spento: il BPM non conta. Clic per riattivarlo.",
+            .en: "BPM off: BPM does not matter. Click to turn it back on."
+        ],
+        "wizard_av_available": [.it: "Disponibili: %d (%@)", .en: "Available: %d (%@)"],
+        "wizard_avail_available": [
+            .it: "Disponibili: circa %d brani (%@), senza filtro sul BPM.",
+            .en: "Available: about %d tracks (%@), with no BPM filter."
+        ],
+        "wizard_avail_available_one": [
+            .it: "Disponibile: circa %d brano (%@), senza filtro sul BPM.",
+            .en: "Available: about %d track (%@), with no BPM filter."
+        ],
+        "wizard_avail_none_nobpm": [
+            .it: "Nessun brano disponibile con questi filtri.", .en: "No track available with these filters."
+        ],
+        "wizard_avail_none": [
+            .it: "Nessun brano in fascia con i BPM già noti.", .en: "No track in the range with the BPM already known."
+        ],
+        "wizard_avail_band": [
+            .it: "In fascia: circa %d brani (%@), con i BPM già noti.",
+            .en: "In the range: about %d tracks (%@), with the BPM already known."
+        ],
+        "wizard_avail_band_one": [
+            .it: "In fascia: circa %d brano (%@), con i BPM già noti.",
+            .en: "In the range: about %d track (%@), with the BPM already known."
+        ],
+        "wizard_avail_usable": [
+            .it: "Con i limiti di artista e album: circa %d brani (%@).",
+            .en: "With the artist and album limits: about %d tracks (%@)."
+        ],
+        "wizard_avail_usable_one": [
+            .it: "Con i limiti di artista e album: circa %d brano (%@).",
+            .en: "With the artist and album limits: about %d track (%@)."
+        ],
+        "wizard_avail_unknown": [
+            .it: "%d brani mai analizzati e senza BPM nel tag non sono contati: si analizzano componendo.",
+            .en: "%d tracks never analysed and with no BPM in the tag are not counted: they are analysed while composing."
+        ],
+        "wizard_avail_unknown_one": [
+            .it: "%d brano mai analizzato e senza BPM nel tag non è contato: si analizza componendo.",
+            .en: "%d track never analysed and with no BPM in the tag is not counted: it is analysed while composing."
+        ],
+        "wizard_avail_uncertain": [
+            .it: "%d brani già analizzati con esito incerto (confidenza bassa): non sono usati.",
+            .en: "%d tracks already analysed with an uncertain result (low confidence): not used."
+        ],
+        "wizard_avail_uncertain_one": [
+            .it: "%d brano già analizzato con esito incerto (confidenza bassa): non è usato.",
+            .en: "%d track already analysed with an uncertain result (low confidence): not used."
+        ],
+        "wizard_avail_max_tracks": [
+            .it: "Il massimo di brani impostato (%d) limita la composizione.",
+            .en: "The maximum number of tracks set (%d) limits the composition."
+        ],
+        "wizard_compose": [
+            .it: "Componi", .en: "Compose"
+        ],
+        "wizard_compose_again": [
+            .it: "Componi di nuovo", .en: "Compose again"
+        ],
+        "wizard_stop_button": [
+            .it: "Interrompi", .en: "Stop"
+        ],
+        "wizard_progress": [
+            .it: "Valutati %d · analizzati %d · scelti %d (%@)",
+            .en: "Evaluated %d · analysed %d · picked %d (%@)"
+        ],
+        "wizard_result": [
+            .it: "%d brani, durata %@ (obiettivo %@). Fine: %@.",
+            .en: "%d tracks, duration %@ (target %@). Stopped: %@."
+        ],
+        "wizard_result_one": [
+            .it: "%d brano, durata %@ (obiettivo %@). Fine: %@.",
+            .en: "%d track, duration %@ (target %@). Stopped: %@."
+        ],
+        "wizard_remedy_repeats": [
+            .it: "Il rimedio che pesa di più: alzare il limite per artista e album. Ci sono circa %d brani in fascia esclusi dai limiti.",
+            .en: "The remedy with the most effect: raise the artist and album limit. About %d tracks in the range are left out by the limits."
+        ],
+        "wizard_remedy_repeats_one": [
+            .it: "Il rimedio che pesa di più: alzare il limite per artista e album. C'è circa %d brano in fascia escluso dai limiti.",
+            .en: "The remedy with the most effect: raise the artist and album limit. About %d track in the range is left out by the limits."
+        ],
+        "wizard_remedy_half_double": [
+            .it: "Il rimedio che pesa di più: accettare doppio e metà BPM. Aggiungerebbe circa %d brani in fascia.",
+            .en: "The remedy with the most effect: accept double and half BPM. It would add about %d tracks in the range."
+        ],
+        "wizard_remedy_half_double_one": [
+            .it: "Il rimedio che pesa di più: accettare doppio e metà BPM. Aggiungerebbe circa %d brano in fascia.",
+            .en: "The remedy with the most effect: accept double and half BPM. It would add about %d track in the range."
+        ],
+        "wizard_remedy_tolerance": [
+            .it: "Il rimedio che pesa di più: allargare la tolleranza a ±%d BPM. Aggiungerebbe circa %d brani in fascia.",
+            .en: "The remedy with the most effect: widen the tolerance to ±%d BPM. It would add about %d tracks in the range."
+        ],
+        "wizard_remedy_tolerance_one": [
+            .it: "Il rimedio che pesa di più: allargare la tolleranza a ±%d BPM. Aggiungerebbe circa %d brano in fascia.",
+            .en: "The remedy with the most effect: widen the tolerance to ±%d BPM. It would add about %d track in the range."
+        ],
+        "wizard_stop_exhausted_nobpm": [
+            .it: "brani esauriti prima della durata: allarga i generi, le parole chiave o le ripetizioni",
+            .en: "ran out of tracks before the duration: widen the genres, the keywords or the repeats"
+        ],
+        "wizard_stop_no_fit_nobpm": [
+            .it: "mancano %@ all'obiettivo: nessun brano disponibile entra nel tempo che resta",
+            .en: "%@ short of the target: no available track fits the time left"
+        ],
+        "wizard_stop_no_fit": [
+            .it: "mancano %@ all'obiettivo: nessun brano in fascia entra nel tempo che resta",
+            .en: "%@ short of the target: no track in the range fits the time left"
+        ],
+        "wizard_d_eval": [.it: "Valutati %d", .en: "Evaluated %d"],
+        "wizard_d_known": [.it: "BPM noti %d", .en: "BPM known %d"],
+        "wizard_d_analysed": [.it: "analizzati %d", .en: "analysed %d"],
+        "wizard_d_out": [.it: "fuori fascia %d", .en: "out of range %d"],
+        "wizard_d_low": [.it: "incerti %d", .en: "uncertain %d"],
+        "wizard_d_failed": [.it: "falliti %d", .en: "failed %d"],
+        "wizard_d_rep": [.it: "scartati per artista o album %d", .en: "skipped for artist or album %d"],
+        "wizard_d_len": [.it: "scartati per durata %d", .en: "skipped for length %d"],
+        "wizard_d_swaps": [.it: "ritocchi %d", .en: "adjustments %d"],
+        "wizard_d_alt": [.it: "½/×2 %d", .en: "½/×2 %d"],
+        "wizard_details": [
+            .it: "Valutati %d · BPM già noti %d · analizzati ora %d · fuori fascia %d · confidenza bassa %d · falliti %d · saltati per artista o album %d, per durata %d · ritocchi finali %d · a metà tempo o doppio %d · %@ s",
+            .en: "Evaluated %d · BPM already known %d · analysed now %d · out of range %d · low confidence %d · failed %d · skipped for artist or album %d, for length %d · final adjustments %d · half or double tempo %d · %@ s"
+        ],
+        "wizard_avail_direct": [
+            .it: "Di cui al BPM scelto (senza metà e doppio): circa %d brani (%@). Quelli a metà tempo o doppio servono solo a completare la durata.",
+            .en: "Of which at the chosen BPM (no half or double): about %d tracks (%@). Half or double tempo tracks only complete the duration."
+        ],
+        "wizard_avail_direct_one": [
+            .it: "Di cui al BPM scelto (senza metà e doppio): circa %d brano (%@). Quelli a metà tempo o doppio servono solo a completare la durata.",
+            .en: "Of which at the chosen BPM (no half or double): about %d track (%@). Half or double tempo tracks only complete the duration."
+        ],
+        "wizard_empty_result": [
+            .it: "Nessun brano scelto con questi parametri.", .en: "No track picked with these parameters."
+        ],
+        "wizard_add": [
+            .it: "Aggiungi", .en: "Add"
+        ],
+        "wizard_row_bpm": [
+            .it: "BPM %d", .en: "BPM %d"
+        ],
+        "wizard_help_wand": [
+            .it: "Custom Wizard: compone una playlist per durata e BPM", .en: "Custom Wizard: builds a playlist by duration and BPM"
+        ],
+        "settings_bpm_cache_size": [
+            .it: "Cache BPM rilevati: %d brani", .en: "Detected BPM cache: %d tracks"
+        ],
+        "button_clear_bpm_cache": [
+            .it: "Svuota cache BPM", .en: "Clear BPM cache"
         ],
         "menu_find_similar": [
             .it: "Trova simili", .en: "Find Similar"
@@ -732,6 +1256,70 @@ private enum L {
         "button_cancel": [
             .it: "Annulla", .en: "Cancel"
         ],
+        "menu_favorites_powersong": [
+            .it: "Importa i preferiti come PowerSong…",
+            .en: "Import Favorites as PowerSongs…"
+        ],
+        "favps_title": [
+            .it: "PowerSong dai preferiti",
+            .en: "PowerSongs from your favorites"
+        ],
+        "favps_intro": [
+            .it: "In Apple Music hai dei brani contrassegnati con la stella. Scegli quali usare come PowerSong: il Wizard li inserirà nelle playlist a prescindere da ritmo, genere e artista.",
+            .en: "You have starred songs in Apple Music. Choose which ones to use as PowerSongs: the Wizard will put them in playlists regardless of tempo, genre or artist."
+        ],
+        "favps_summary": [
+            .it: "%d preferiti in Apple Music, %d nell'elenco.",
+            .en: "%d favorites in Apple Music, %d in the list."
+        ],
+        "favps_ex_already": [
+            .it: "(%d già PowerSong, già spuntati.)",
+            .en: "(%d are already PowerSongs, already checked.)"
+        ],
+        "favps_ex_cloud": [
+            .it: "%d non trasferibili (cloud, protetti o lossless)",
+            .en: "%d not transferable (cloud, protected or lossless)"
+        ],
+        "favps_ex_missing": [
+            .it: "%d non nella libreria",
+            .en: "%d not in the library"
+        ],
+        "favps_select_all": [
+            .it: "Seleziona tutti",
+            .en: "Select All"
+        ],
+        "favps_select_none": [
+            .it: "Nessuno",
+            .en: "None"
+        ],
+        "favps_apply": [
+            .it: "Applica (+%d, −%d)",
+            .en: "Apply (+%d, −%d)"
+        ],
+        "favps_never": [
+            .it: "Non chiedere più",
+            .en: "Don't Ask Again"
+        ],
+        "favps_add": [
+            .it: "Segna come PowerSong (%d)",
+            .en: "Mark as PowerSong (%d)"
+        ],
+        "favps_none": [
+            .it: "Tra i preferiti di Apple Music non ce ne sono di nuovi utilizzabili come PowerSong.",
+            .en: "None of your Apple Music favorites can be newly used as PowerSongs."
+        ],
+        "favps_only_local": [
+            .it: "I preferiti si leggono dalla libreria locale di Apple Music: scegli la libreria locale nella finestra principale.",
+            .en: "Favorites are read from the local Apple Music library: choose the local library in the main window."
+        ],
+        "favps_error": [
+            .it: "Non riesco a leggere i preferiti di Apple Music: %@",
+            .en: "I can't read your Apple Music favorites: %@"
+        ],
+        "favps_error_hint": [
+            .it: "Controlla in Impostazioni di Sistema ▸ Privacy e sicurezza ▸ Automazione che Music Manager possa controllare Musica.",
+            .en: "Check in System Settings ▸ Privacy & Security ▸ Automation that Music Manager is allowed to control Music."
+        ],
 
         // Pannello Impostazioni
         "tooltip_player_shuffle": [
@@ -975,7 +1563,7 @@ private enum L {
         "color_orange": [ .it: "Arancione", .en: "Orange" ],
         "color_yellow": [ .it: "Giallo", .en: "Yellow" ],
         "color_green": [ .it: "Verde", .en: "Green" ],
-        "settings_highlight_tone_help": [ .it: "Intensità del colore di selezione: dalla saturazione più tenue alla più viva", .en: "Selection colour intensity: from muted to vivid saturation" ],
+        "settings_highlight_tone_help": [ .it: "Intensità del colore di selezione: dalla saturazione più tenue alla più viva. Doppio clic: torna al centro.", .en: "Selection colour intensity: from muted to vivid saturation. Double-click: back to the centre." ],
         "settings_highlight_primary": [ .it: "Colore di selezione principale: %@", .en: "Primary selected color: %@" ],
         "device_connected_help": [ .it: "Collegato", .en: "Connected" ],
         "color_graphite": [ .it: "Grafite", .en: "Graphite" ],
@@ -1029,6 +1617,7 @@ private enum L {
         "custom_pace_missing_header": [.it: "mancano %@ al traguardo", .en: "%@ short of the finish"],
         "custom_pace_cross_help": [.it: "Al km %d (%@ di gara) sei in questo brano", .en: "At km %d (%@ into the race) you are in this song"],
         "custom_live_forecast_help": [.it: "Tempo e distanza avanzano mentre il brano suona: sono una previsione secondo il PacePro, non una misura. Valgono se la Custom suona dall'inizio, in ordine e senza salti.", .en: "Time and distance advance while the song plays: they are a forecast based on PacePro, not a measurement. They hold if the Custom plays from the start, in order, with no skipping."],
+        "custom_pace_gate_help": [.it: "Qui potresti passare sotto lo Start (dopo %@: è una stima, il tempo reale tra l'ingresso in griglia e il via varia da gara a gara)", .en: "You might cross the Start line here (after %@: an estimate, the real time between entering the grid and the start varies from race to race)"],
         "custom_pace_finish_help": [.it: "Qui tagli il traguardo (%@)", .en: "You cross the finish line here (%@)"],
         "preset_menu": [.it: "Salvati", .en: "Saved"],
         "preset_menu_help": [.it: "Salva e richiama i settaggi di questo pannello (sequenza, tempi, PacePro)", .en: "Save and recall this panel's settings (sequence, times, PacePro)"],
@@ -1378,6 +1967,504 @@ private enum L {
             .it: "**Se qualcosa non va:** menu Aiuto ▸ Copia informazioni di diagnostica, poi Aiuto ▸ Invia feedback.",
             .en: "**If something goes wrong:** Help menu ▸ Copy Diagnostic Information, then Help ▸ Send Feedback."
         ],
+        "whatsnew_hello": [
+            .it: "Novità di", .en: "What's new in"
+        ],
+        "whatsnew_changelog": [
+            .it: "Cronologia completa (in inglese)", .en: "Full changelog (in English)"
+        ],
+        "whatsnew_changelog_help": [
+            .it: "Apre il CHANGELOG su GitHub nel browser.", .en: "Opens the CHANGELOG on GitHub in your browser."
+        ],
+        "help_whats_new": [
+            .it: "Novità di questa versione", .en: "What's New in This Version"
+        ],
+        "whatsnew_2_6_wizard": [
+            .it: "**Custom Wizard.** La bacchetta magica nella Custom crea una playlist da una durata (anche da un PacePro), con cadenza, generi, parole chiave nel titolo e nell'artista e limiti per artista e album.",
+            .en: "**Custom Wizard.** The magic wand in the Custom builds a playlist from a length of time (even from a PacePro), with cadence, genres, keywords in the title and the artist, and limits per artist and album."
+        ],
+        "whatsnew_2_6_bpm": [
+            .it: "**BPM e cadenza.** Music Manager calcola il BPM dai file senza scrivere nulla nei tag, e dalle tue corse registrate sull'orologio propone la cadenza giusta. Il BPM si può anche spegnere.",
+            .en: "**BPM and cadence.** Music Manager works out the BPM from the files without writing anything to the tags, and suggests your cadence from the runs recorded on your watch. BPM can also be switched off."
+        ],
+        "whatsnew_2_6_powersong": [
+            .it: "**PowerSong.** Segna i brani che ti danno la carica, anche dai preferiti di Apple Music: il Wizard li distribuisce lungo la playlist e li trovi evidenziati e filtrabili nell'elenco Brani.",
+            .en: "**PowerSong.** Mark the tracks that give you a boost, also from your Apple Music favorites: the Wizard spreads them along the playlist, and you can spot and filter them in the Songs list."
+        ],
+        "whatsnew_2_6_libraries": [
+            .it: "**Qualsiasi libreria e sostituzioni.** Il Wizard può attingere anche a una libreria in rete, e puoi sostituire un singolo brano del risultato con un altro simile.",
+            .en: "**Any library, and replacements.** The Wizard can also draw from a network library, and you can swap a single track of the result for a similar one."
+        ],
+        "menu_open_activity": [
+            .it: "Apri attività…", .en: "Open Activity…"
+        ],
+        "menu_open_activity_device": [
+            .it: "Apri attività dal dispositivo…", .en: "Open Activity from Device…"
+        ],
+        "runmap_window_title": [
+            .it: "Run Map", .en: "Run Map"
+        ],
+        "runmap_title": [
+            .it: "Run Map", .en: "Run Map"
+        ],
+        "runmap_open_title": [
+            .it: "Apri attività", .en: "Open Activity"
+        ],
+        "runmap_open_message": [
+            .it: "Scegli il file .fit di un'attività (in Garmin Connect: «Esporta originale»; il file .fit sta dentro lo ZIP scaricato) oppure un percorso .gpx per una previsione di gara.",
+            .en: "Choose the .fit file of an activity (in Garmin Connect: «Export Original»; the .fit file is inside the downloaded ZIP) or a .gpx route for a race forecast."
+        ],
+        "runmap_open_prompt": [
+            .it: "Apri", .en: "Open"
+        ],
+        "runmap_loading": [
+            .it: "Lettura dell'attività…", .en: "Reading the activity…"
+        ],
+        "runmap_empty": [
+            .it: "Apri un'attività (file .fit) per vederne la traccia, oppure un percorso di gara (file .gpx) per una previsione con un profilo PacePro. Puoi anche trascinare il file qui.",
+            .en: "Open an activity (.fit file) to see its track, or a race route (.gpx file) for a forecast with a PacePro profile. You can also drag the file here."
+        ],
+        "runmap_error_invalid": [
+            .it: "Il file non è un'attività FIT né un percorso GPX leggibile. Se hai scaricato uno ZIP, apri il file .fit che contiene.",
+            .en: "The file is not a readable FIT activity or GPX route. If you downloaded a ZIP, open the .fit file inside it."
+        ],
+        "runmap_error_nogps": [
+            .it: "Il file GPX non contiene un percorso utilizzabile (nessun punto, o percorso troppo breve).",
+            .en: "The GPX file has no usable route (no points, or the route is too short)."
+        ],
+        "runmap_error_nogps_activity": [
+            .it: "Stai aprendo il file di un'attività (%@) che non contiene una traccia GPS: non c'è un percorso da mostrare sulla mappa.\nServe un'attività registrata con il GPS, per esempio all'aperto.",
+            .en: "You are opening the file of an activity (%@) that has no GPS track: there is no route to show on the map.\nIt needs an activity recorded with GPS, for example outdoors."
+        ],
+        "runmap_sport_road": [.it: "Strada", .en: "Road"],
+        "runmap_to_go": [.it: "Mancano", .en: "To go"],
+        "runmap_time_left": [.it: "All'arrivo", .en: "To finish"],
+        "runmap_sport_choice": [.it: "Attività", .en: "Activity"],
+        "runmap_sport_auto": [.it: "Automatica", .en: "Automatic"],
+        "runmap_sport_choice_help": [
+            .it: "Il file non indica che attività è: Run Map la deduce da velocità, dislivello e cadenza. Se non è giusta, sceglila qui: cambia il quadrante.",
+            .en: "The file does not say what kind of activity it is: Run Map guesses it from speed, climb and cadence. If it is wrong, pick it here: it changes the dial."
+        ],
+        "runmap_error_gpxfit": [
+            .it: "Il file ha estensione .fit ma contiene un GPX, non un FIT.\nRinominalo con l'estensione .gpx per aprirlo come percorso di gara.",
+            .en: "The file has a .fit extension but contains a GPX, not a FIT.\nRename it with the .gpx extension to open it as a race route."
+        ],
+        "runmap_error_notactivity": [
+            .it: "Il file FIT non contiene un'attività: potrebbe essere un file di riepilogo, di configurazione del dispositivo, un allenamento o altro.\nApri il file .fit di un'attività registrata con il GPS.",
+            .en: "The FIT file does not contain an activity: it may be a summary file, a device settings file, a workout or something else.\nOpen the .fit file of an activity recorded with GPS."
+        ],
+        "runmap_error_nopace": [
+            .it: "Per la previsione del percorso serve un PacePro: scrivi le frazioni o scegli un profilo già salvato nel pannello del Running Tool (il pulsante con il runner). La previsione parte subito.",
+            .en: "The route forecast needs a PacePro: type the splits or pick a profile you already saved in the Running Tool panel (the runner button). The forecast starts right away."
+        ],
+        "runmap_pacepro_open": [.it: "Compila il PacePro…", .en: "Fill in the PacePro…"],
+        "runmap_pacepro_needed": [
+            .it: "Serve un PacePro per proseguire: compila le frazioni nel Running Tool (pulsante in alto).",
+            .en: "A PacePro is needed to go on: fill in the splits in the Running Tool (button at the top)."
+        ],
+        "runmap_pacepro_button_help": [
+            .it: "Running Tool: PacePro per la previsione e il confronto (calcolatore, frazioni, profili salvati)",
+            .en: "Running Tool: PacePro for the forecast and the comparison (calculator, splits, saved profiles)"
+        ],
+        "runmap_pacepro_summary": [.it: "Gara %@ %@ in %@", .en: "Race %@ %@ in %@"],
+        "runmap_pacepro_over": [.it: "Oltre il percorso di %@ %@ (percorso %@ %@)", .en: "%@ %@ beyond the route (route %@ %@)"],
+        "runmap_pacepro_fit": [.it: "Adegua", .en: "Fit"],
+        "runmap_pacepro_fit_help": [
+            .it: "La prima frazione che supera il percorso prende la distanza che resta fino all'arrivo; le frazioni successive si azzerano.",
+            .en: "The first fraction that goes beyond the route takes the distance left to the finish; the following fractions are cleared."
+        ],
+        "runmap_preset_menu_help": [
+            .it: "Salva e richiama i PacePro: sono gli stessi profili del Running Tool della finestra principale",
+            .en: "Save and recall PacePros: they are the same profiles as the Running Tool of the main window"
+        ],
+        "runmap_plan_label": [
+            .it: "Previsione", .en: "Forecast"
+        ],
+        "runmap_pacepro": [
+            .it: "Profilo PacePro", .en: "PacePro profile"
+        ],
+        "runmap_vs_ahead": [
+            .it: "Rispetto al PacePro: avanti di %@", .en: "Versus PacePro: ahead by %@"
+        ],
+        "runmap_vs_behind": [
+            .it: "Rispetto al PacePro: indietro di %@", .en: "Versus PacePro: behind by %@"
+        ],
+        "runmap_song_list_help": [
+            .it: "Mostra la playlist e salta a un brano", .en: "Show the playlist and jump to a track"
+        ],
+        "runmap_km_ahead": [
+            .it: "avanti %@", .en: "ahead %@"
+        ],
+        "runmap_km_behind": [
+            .it: "indietro %@", .en: "behind %@"
+        ],
+        "runmap_pacepro_custom": [
+            .it: "PacePro del Running Tool", .en: "PacePro of the Running Tool"
+        ],
+        "runmap_open_from_custom_help": [
+            .it: "Doppio clic: apri la previsione in Run Map, dal punto in cui sei.",
+            .en: "Double-click: open the forecast in Run Map, from where you are."
+        ],
+        "runmap_pacepro_help": [
+            .it: "Il passo lungo il percorso viene dal PacePro del pannello Running Tool (pulsante in alto); il suo ritardo iniziale diventa lo scostamento della musica.",
+            .en: "The pace along the route comes from the PacePro of the Running Tool panel (button at the top); its initial delay becomes the music offset."
+        ],
+        "runmap_plan_shorter": [
+            .it: "PacePro %@, percorso %@: il tempo si ferma all'arrivo.",
+            .en: "PacePro %@, route %@: the time stops at the finish."
+        ],
+        "runmap_plan_longer": [
+            .it: "PacePro %@, percorso %@: oltre si tiene l'ultimo passo.",
+            .en: "PacePro %@, route %@: the last pace is kept beyond it."
+        ],
+        "runmap_plan_note": [
+            .it: "Previsione: i tempi vengono dal profilo PacePro scelto, non dal file GPX. Quota e pendenza sono quelle del percorso.",
+            .en: "Forecast: times come from the chosen PacePro profile, not from the GPX file. Elevation and grade are those of the route."
+        ],
+        "runmap_elevation": [
+            .it: "Quota (m)", .en: "Elevation (m)"
+        ],
+        "runmap_grade": [
+            .it: "Pendenza", .en: "Grade"
+        ],
+        "runmap_offline_note": [
+            .it: "Traccia su sfondo semplificato: nessuna rete, il file resta sul tuo Mac.",
+            .en: "Track on a simplified background: no network, the file stays on your Mac."
+        ],
+        "runmap_play": [
+            .it: "Avvia lo scorrimento", .en: "Start playback"
+        ],
+        "runmap_pause": [
+            .it: "Pausa", .en: "Pause"
+        ],
+        "runmap_speed": [
+            .it: "Velocità dello scorrimento", .en: "Playback speed"
+        ],
+        "runmap_timer": [
+            .it: "Timer", .en: "Timer"
+        ],
+        "runmap_time": [
+            .it: "Tempo", .en: "Time"
+        ],
+        "runmap_distance": [
+            .it: "Distanza", .en: "Distance"
+        ],
+        "runmap_pace": [
+            .it: "Passo", .en: "Pace"
+        ],
+        "runmap_bike_speed": [
+            .it: "Velocità", .en: "Speed"
+        ],
+        "runmap_map_button_help": [
+            .it: "Mappa di Apple e opzioni (vista e «Segui la traccia»)", .en: "Apple map and options (view and «Follow the track»)"
+        ],
+        "runmap_hr": [
+            .it: "FC (bpm)", .en: "HR (bpm)"
+        ],
+        "runmap_cadence": [
+            .it: "Cadenza (passi/min)", .en: "Cadence (steps/min)"
+        ],
+        "runmap_playlist": [
+            .it: "Playlist", .en: "Playlist"
+        ],
+        "runmap_no_playlist": [
+            .it: "Nessuna", .en: "None"
+        ],
+        "runmap_src_custom": [
+            .it: "Custom aperta", .en: "Open Custom"
+        ],
+        "runmap_src_music": [
+            .it: "Playlist di Music", .en: "Music playlists"
+        ],
+        "runmap_src_device": [
+            .it: "Dispositivo", .en: "Device"
+        ],
+        "runmap_offset": [
+            .it: "Scostamento", .en: "Offset"
+        ],
+        "runmap_offset_help_min": [
+            .it: "Quando è partita la musica rispetto al via, in minuti (il ritardo del PacePro, in negativo): positivo = dopo, negativo = prima.",
+            .en: "When the music started relative to the start, in minutes (the PacePro delay, as a negative): positive = later, negative = earlier."
+        ],
+        "runmap_delay": [
+            .it: "Ritardo iniziale", .en: "Start delay"
+        ],
+        "runmap_delay_help": [
+            .it: "Minuti tra l'inizio della musica e il via della gara: lo stesso «Ritardo iniziale» del pannello PacePro. Con un valore negativo la musica parte dopo il via.",
+            .en: "Minutes between the start of the music and the race start: the same «Start delay» as in the PacePro panel. A negative value means the music starts after the race start."
+        ],
+        "runmap_pick_playlist": [
+            .it: "Scegli una playlist per stimare il brano in ascolto lungo la traccia.",
+            .en: "Choose a playlist to estimate the track playing along the route."
+        ],
+        "runmap_no_durations": [
+            .it: "Questa playlist non ha brani con durata nota.", .en: "This playlist has no tracks with a known length."
+        ],
+        "runmap_before": [
+            .it: "La musica non è ancora iniziata.", .en: "The music hasn't started yet."
+        ],
+        "runmap_after": [
+            .it: "La playlist è finita.", .en: "The playlist has ended."
+        ],
+        "runmap_song_n": [
+            .it: "Brano %d di %d", .en: "Track %d of %d"
+        ],
+        "runmap_segment": [
+            .it: "Durante il brano", .en: "During this track"
+        ],
+        "runmap_estimate_note": [
+            .it: "Stima: i brani sono abbinati nell'ordine della playlist, supponendo che sia stata ascoltata dall'inizio, in ordine e senza salti. Il tempo è quello dell'orologio da muro: se il timer va in pausa, la musica prosegue.",
+            .en: "Estimate: tracks are matched in the playlist order, assuming it was played from the start, in order and without skips. Time is wall-clock: if the timer pauses, the music keeps playing."
+        ],
+        "runmap_use_map": [
+            .it: "Mappa di Apple", .en: "Apple Maps"
+        ],
+        "runmap_use_map_help": [
+            .it: "Mostra la traccia sulla mappa di Apple. Richiede la rete: le tessere della zona vengono richieste ad Apple. Spenta, la traccia è su uno sfondo semplificato, senza rete.",
+            .en: "Shows the track on Apple Maps. Needs the network: the map tiles of the area are requested from Apple. Off, the track is drawn on a simplified background, with no network."
+        ],
+        "runmap_apple_note": [
+            .it: "Mappa di Apple: le tessere della zona vengono richieste ad Apple (serve la rete); il file e il percorso non vengono inviati.",
+            .en: "Apple Maps: the map tiles of the area are requested from Apple (network needed); the file and the route are not sent."
+        ],
+        "whatsnew_2_6_runmap": [
+            .it: "**Run Map.** File ▸ Apri attività… mostra su una mappa la traccia di una corsa esportata da Garmin Connect (o letta dall'orologio con «Apri attività dal dispositivo…»), con un cursore che stima il brano in ascolto in ogni punto. La mappa di Apple è facoltativa; il file resta sul tuo Mac.",
+            .en: "**Run Map.** File ▸ Open Activity… shows on a map the track of a run exported from Garmin Connect (or read from the watch with “Open Activity from Device…”), with a slider that estimates the track playing at each point. Apple Maps is optional; the file stays on your Mac."
+        ],
+        "runmap_show_km": [
+            .it: "Mostra punti km/mi", .en: "Show km/mi markers"
+        ],
+        "runmap_show_km_help": [
+            .it: "Le capsule dei chilometri (o miglia) lungo la traccia, con l'anticipo o il ritardo sul PacePro. Valgono per la vista semplice e per la mappa di Apple.",
+            .en: "The kilometre (or mile) capsules along the track, with the lead or lag against the PacePro. They apply to the simple view and to Apple Maps."
+        ],
+        "runmap_show_songs": [
+            .it: "Mostra brani musicali", .en: "Show songs"
+        ],
+        "runmap_show_songs_help": [
+            .it: "I segni dei brani lungo la traccia (disponibile con una playlist scelta). Valgono per la vista semplice e per la mappa di Apple.",
+            .en: "The song markers along the track (available with a playlist chosen). They apply to the simple view and to Apple Maps."
+        ],
+        "runmap_pacepro_recorded_help": [
+            .it: "Il file è un'attività registrata da un dispositivo (passo, cadenza, frequenza cardiaca): è già stata fatta, il PacePro non serve.",
+            .en: "The file is an activity recorded by a device (pace, cadence, heart rate): it has already been done, so the PacePro is not needed."
+        ],
+        "runmap_device_button": [
+            .it: "Dal dispositivo…", .en: "From Device…"
+        ],
+        "runmap_device_button_help": [
+            .it: "Apre un'attività registrata sull'orologio collegato (cartella Garmin/Activity). Disattivato se il dispositivo non è collegato o mentre l'app sta lavorando con lui.",
+            .en: "Opens an activity recorded on the connected watch (Garmin/Activity folder). Disabled when no device is connected or while the app is working with it."
+        ],
+        "runmap_device_title": [
+            .it: "Attività sul dispositivo", .en: "Activities on the device"
+        ],
+        "runmap_device_empty": [
+            .it: "Nessuna attività completa sul dispositivo. Le attività più vecchie restano nella Cronologia solo come riepilogo, senza traccia.",
+            .en: "No complete activity on the device. Older activities stay in the history as a summary only, without a track."
+        ],
+        "runmap_device_note": [
+            .it: "Solo le attività complete presenti sull'orologio, con la traccia GPS.",
+            .en: "Only the complete activities on the watch, with the GPS track."
+        ],
+        "runmap_device_close": [
+            .it: "Chiudi", .en: "Close"
+        ],
+        "runmap_device_listing": [
+            .it: "Lettura dell'elenco delle attività…", .en: "Reading the activity list…"
+        ],
+        "runmap_device_reading": [
+            .it: "Lettura dell'attività dal dispositivo…", .en: "Reading the activity from the device…"
+        ],
+        "runmap_device_scanning": [
+            .it: "Lettura delle attività %d di %d…", .en: "Reading activity %d of %d…"
+        ],
+        "runmap_device_disconnected": [
+            .it: "Orologio scollegato. Ricollegalo per continuare.", .en: "Watch disconnected. Reconnect it to continue."
+        ],
+        "runmap_device_incomplete": [
+            .it: "Lettura incompleta: %d attività senza dettagli.", .en: "Incomplete reading: %d activities without details."
+        ],
+        "runmap_device_interrupted": [
+            .it: "Lettura interrotta: l'elenco non è stato letto.", .en: "Reading interrupted: the list could not be read."
+        ],
+        "runmap_device_reread": [
+            .it: "Rileggi", .en: "Read again"
+        ],
+        "runmap_device_rereading": [
+            .it: "Lettura delle attività in corso…", .en: "Reading the activities…"
+        ],
+        "runmap_device_found": [
+            .it: "%d attività sul dispositivo", .en: "%d activities on the device"
+        ],
+        "runmap_device_read_done": [
+            .it: "Attività letta dal dispositivo", .en: "Activity read from the device"
+        ],
+        "runmap_device_failed": [
+            .it: "Impossibile leggere l'attività dal dispositivo.", .en: "Could not read the activity from the device."
+        ],
+        "runmap_devsport_run": [
+            .it: "Corsa", .en: "Run"
+        ],
+        "runmap_devsport_treadmill": [
+            .it: "Tapis roulant", .en: "Treadmill"
+        ],
+        "runmap_devsport_trail": [
+            .it: "Trail", .en: "Trail run"
+        ],
+        "runmap_devsport_bike": [
+            .it: "Bici", .en: "Cycling"
+        ],
+        "runmap_devsport_indoor_bike": [
+            .it: "Bici indoor", .en: "Indoor cycling"
+        ],
+        "runmap_devsport_walk": [
+            .it: "Camminata", .en: "Walk"
+        ],
+        "runmap_devsport_hike": [
+            .it: "Escursione", .en: "Hike"
+        ],
+        "runmap_devsport_swim": [
+            .it: "Nuoto", .en: "Swimming"
+        ],
+        "runmap_devsport_strength": [
+            .it: "Allenamento", .en: "Training"
+        ],
+        "runmap_devsport_fitness": [
+            .it: "Attrezzi fitness", .en: "Fitness equipment"
+        ],
+        "runmap_devsport_mind": [
+            .it: "Respirazione / mente", .en: "Breathing / mind"
+        ],
+        "runmap_devsport_ski": [
+            .it: "Sci", .en: "Skiing"
+        ],
+        "runmap_devsport_row": [
+            .it: "Canottaggio", .en: "Rowing"
+        ],
+        "runmap_devsport_track_me": [
+            .it: "Track Me", .en: "Track Me"
+        ],
+        "runmap_devsport_health_snapshot": [
+            .it: "Health Snapshot", .en: "Health Snapshot"
+        ],
+        "runmap_devsport_generic": [
+            .it: "Attività", .en: "Activity"
+        ],
+        "runmap_show_line": [
+            .it: "Mostra la linea della traccia", .en: "Show the track line"
+        ],
+        "runmap_show_line_help": [
+            .it: "Nasconde o mostra la linea colorata sulla mappa. Disponibile solo con «Segui la traccia» e la vista Satellitare o Ibrida (3D); negli altri casi la linea resta sempre visibile.",
+            .en: "Hides or shows the coloured line on the map. Available only with «Follow the track» and the Satellite or Hybrid view (3D); otherwise the line is always shown."
+        ],
+        "runmap_follow": [
+            .it: "Segui la traccia", .en: "Follow the track"
+        ],
+        "runmap_follow_help": [
+            .it: "La mappa segue il marcatore: ruota secondo la direzione di corsa, con visuale inclinata e rilievo in 3D dove Apple lo ha. Se sposti o ruoti la mappa, si spegne.",
+            .en: "The map follows the marker: it turns with the direction of travel, with a tilted view and 3D relief where Apple has it. If you move or rotate the map, it switches off."
+        ],
+        "runmap_speed_help": [
+            .it: "Velocità dello scorrimento. A ×1, con una playlist scelta, suona anche la musica dal punto in cui ti trovi.",
+            .en: "Playback speed. At ×1, with a playlist chosen, the music also plays from the point you are at."
+        ],
+        "runmap_music_on": [
+            .it: "La musica della playlist suona dal punto corrente (solo a ×1).",
+            .en: "The playlist music plays from the current point (×1 only)."
+        ],
+        "runmap_music_unavailable": [
+            .it: "Questo brano non si può suonare qui (solo in streaming, protetto o sul dispositivo): la musica riprende al prossimo brano riproducibile.",
+            .en: "This track cannot be played here (streaming-only, protected or on the device): the music resumes at the next playable track."
+        ],
+        "runmap_sport_treadmill": [
+            .it: "Tapis roulant", .en: "Treadmill"
+        ],
+        "runmap_sport_trail": [
+            .it: "Trail", .en: "Trail"
+        ],
+        "runmap_sport_track": [
+            .it: "Pista", .en: "Track"
+        ],
+        "runmap_sport_running": [
+            .it: "Corsa", .en: "Running"
+        ],
+        "runmap_sport_cycling": [
+            .it: "Bici", .en: "Cycling"
+        ],
+        "runmap_sport_swimming": [
+            .it: "Nuoto", .en: "Swimming"
+        ],
+        "runmap_sport_training": [
+            .it: "Allenamento", .en: "Training"
+        ],
+        "runmap_sport_walking": [
+            .it: "Camminata", .en: "Walking"
+        ],
+        "runmap_sport_hiking": [
+            .it: "Escursione", .en: "Hiking"
+        ],
+        "runmap_sport_other": [
+            .it: "Attività", .en: "Activity"
+        ],
+        "runmap_dev_device": [.it: "Dispositivo", .en: "Device"],
+        "runmap_dev_maker": [.it: "costruttore %@", .en: "maker %@"],
+        "runmap_dev_hr": [.it: "Fascia cardio", .en: "Heart rate strap"],
+        "runmap_dev_footpod": [.it: "Footpod", .en: "Foot pod"],
+        "runmap_dev_power": [.it: "Sensore di potenza", .en: "Power sensor"],
+        "runmap_dev_speedcad": [.it: "Sensore velocità e cadenza", .en: "Speed and cadence sensor"],
+        "runmap_dev_cadence": [.it: "Sensore di cadenza", .en: "Cadence sensor"],
+        "runmap_dev_speed": [.it: "Sensore di velocità", .en: "Speed sensor"],
+        "runmap_dev_muscle": [.it: "Sensore ossigeno muscolare", .en: "Muscle oxygen sensor"],
+        "runmap_dev_rdpod": [
+            .it: "Running Dynamics Pod", .en: "Running Dynamics Pod"
+        ],
+        "runmap_dev_sensor": [.it: "Accessorio", .en: "Accessory"],
+        "runmap_race_5k": [
+            .it: "5K", .en: "5K"
+        ],
+        "runmap_race_10k": [
+            .it: "10K", .en: "10K"
+        ],
+        "runmap_race_half": [
+            .it: "Mezza Maratona", .en: "Half Marathon"
+        ],
+        "runmap_race_marathon": [
+            .it: "Maratona", .en: "Marathon"
+        ],
+        "runmap_place_note": [
+            .it: "Per il titolo, il punto di partenza e quello di arrivo (arrotondati a circa 1 km) vengono inviati ad Apple per ricavare le località.",
+            .en: "For the title, the start and finish points (rounded to about 1 km) are sent to Apple to find the place names."
+        ],
+        "runmap_view": [
+            .it: "Vista", .en: "View"
+        ],
+        "runmap_view_standard": [
+            .it: "Standard", .en: "Standard"
+        ],
+        "runmap_view_satellite": [
+            .it: "Satellitare", .en: "Satellite"
+        ],
+        "runmap_view_hybrid": [
+            .it: "Ibrida", .en: "Hybrid"
+        ],
+        "runmap_view_help": [
+            .it: "Aspetto della mappa di Apple: standard, satellitare (immagini aeree) o ibrida (satellitare con nomi di strade e luoghi). Le immagini satellitari richiedono più dati e più risorse.",
+            .en: "Look of Apple Maps: standard, satellite (aerial imagery) or hybrid (satellite with street and place names). Satellite imagery needs more data and more resources."
+        ],
+        "runmap_sat_note": [
+            .it: "Il satellite pesa di più e può rallentare la mappa.",
+            .en: "Satellite imagery is heavier and may slow the map down."
+        ],
+        "runmap_zoom_in": [
+            .it: "Avvicina", .en: "Zoom in"
+        ],
+        "runmap_zoom_out": [
+            .it: "Allontana", .en: "Zoom out"
+        ],
+        "runmap_tilt_help": [
+            .it: "Inclinazione della visuale: in alto dall'alto (2D), in basso verso l'orizzonte.", .en: "Tilt of the view: top = from above (2D), bottom = toward the horizon."
+        ],
         "about_legal_button": [
             .it: "Note legali…", .en: "Legal Notices…"
         ],
@@ -1501,8 +2588,8 @@ private enum L {
             .it: "Serve l'Accesso completo al disco", .en: "Full Disk Access is needed"
         ],
         "podcast_permission_body": [
-            .it: "Per leggere gli episodi scaricati, macOS richiede il permesso «Accesso completo al disco» per Music Manager. L'app legge soltanto una copia dell'elenco e dei file di Apple Podcasts: non li modifica e non scarica nulla. Apri le Impostazioni di Sistema, attiva Music Manager (con «+» se non è in elenco), poi chiudi e riapri l'app. Dopo un aggiornamento dell'app il permesso potrebbe dover essere rinnovato.",
-            .en: "To read the downloaded episodes, macOS requires the “Full Disk Access” permission for Music Manager. The app only reads a copy of the Apple Podcasts list and files: it does not modify them and downloads nothing. Open System Settings, turn on Music Manager (use “+” if it is not listed), then quit and reopen the app. After an app update the permission may need to be renewed."
+            .it: "Per leggere gli episodi scaricati, macOS richiede il permesso «Accesso completo al disco» per Music Manager. L'app legge soltanto una copia dell'elenco e dei file di Apple Podcasts: non li modifica e non scarica nulla. Apri le Impostazioni di Sistema, attiva Music Manager (con «+» se non è in elenco), poi chiudi e riapri l'app. Su macOS 27.3 il sistema può proporre di scegliere solo alcune cartelle: per leggere i podcast scegli «Ignora le protezioni di sistema» e conferma. Se Music Manager è già in elenco con l'interruttore acceso ma i podcast non si leggono (succede dopo ogni aggiornamento o nuova build dell'app, che macOS considera un programma diverso), spegnere e riaccendere non basta: selezionalo, premi «−» per toglierlo, aggiungilo di nuovo con «+» e riapri l'app.",
+            .en: "To read the downloaded episodes, macOS requires the “Full Disk Access” permission for Music Manager. The app only reads a copy of the Apple Podcasts list and files: it does not modify them and downloads nothing. Open System Settings, turn on Music Manager (use “+” if it is not listed), then quit and reopen the app. On macOS 27.3 the system may offer to choose only some folders: to read the podcasts choose “Ignore System Protections” and confirm. If Music Manager is already listed and switched on but the podcasts still cannot be read (this happens after every update or new build of the app, which macOS treats as a different program), switching it off and on is not enough: select it, press “−” to remove it, add it again with “+”, and reopen the app."
         ],
         "podcast_open_settings": [
             .it: "Apri Impostazioni di Sistema", .en: "Open System Settings"
@@ -1917,9 +3004,6 @@ private enum L {
         // Messaggi di stato (AppViewModel)
         "status_no_device": [
             .it: "Nessun dispositivo collegato", .en: "No device connected"
-        ],
-        "artwork_origin_own": [
-            .it: "Copertina presente nel brano", .en: "Cover present in the track"
         ],
         "artwork_origin_cache": [
             .it: "Copertina solo dalla cache di Musica: verrà scritta nel file inviato all'orologio (serve Musica aperta)",

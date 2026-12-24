@@ -337,6 +337,42 @@ final class AppSettings: ObservableObject {
     /// Accento per le viste che disegnano a mano il colore (barre, pallini, righe delle Impostazioni).
     var accentColor: Color { interfaceTint ?? Color.accentColor }
 
+    /// Evidenziazione disegnata a mano nella parte alta delle Impostazioni (scheda attiva, bordo del menu utente, simbolo
+    /// scelto per l'avatar). Con «L'interfaccia usa il colore di selezione» spento segue il colore di Sistema, come
+    /// selettori e pulsanti; acceso usa il colore delle righe selezionate (invariato).
+    var chromeHighlightColor: Color { interfaceFollowsSelection ? highlightColor : Color.accentColor }
+
+    /// Colore dell'icona o del testo sopra `chromeHighlightColor` (il colore di selezione, al 72 % di opacità): bianco sul colore di Sistema; sul colore
+    /// di selezione il nero o il bianco secondo la luminosità del colore che si vede davvero (sopra lo sfondo chiaro o scuro).
+    var chromeOnHighlightColor: Color {
+        guard interfaceFollowsSelection else { return Color.white }
+        return readableText(on: NSColor(highlightColor), translucent: true)
+    }
+
+    /// Colore del testo o dell'icona sopra `accentColor` (pieno, senza trasparenza: avatar dell'utente): come sopra, ma sul colore pieno.
+    var onAccentColor: Color {
+        guard interfaceFollowsSelection else { return Color.white }
+        return readableText(on: NSColor(highlightColor), translucent: false)
+    }
+
+    /// Bianco sui colori scuri o vivi, nero sui chiari. Soglia di luminosità 0,30 (scelta a vista: il blu passa al bianco intorno al 65 % della barra
+    /// della tonalità; il rapporto di contrasto puro avrebbe lasciato il nero su blu vivo).
+    private func readableText(on color: NSColor, translucent: Bool) -> Color {
+        guard let c = color.usingColorSpace(.sRGB) else { return Color.black }
+        let dark: Bool
+        switch appearance {
+        case .dark: dark = true
+        case .light: dark = false
+        case .system: dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        }
+        let base: CGFloat = dark ? 0.15 : 1.0   // sfondo sotto il colore trasparente
+        let a: CGFloat = translucent ? c.alphaComponent : 1
+        func lin(_ v: CGFloat) -> CGFloat { v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        let r = lin(c.redComponent * a + base * (1 - a)), g = lin(c.greenComponent * a + base * (1 - a)), b = lin(c.blueComponent * a + base * (1 - a))
+        let luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        return luminance < 0.30 ? Color.white : Color.black
+    }
+
     @Published var confirmBeforeMusicChanges: Bool {
         didSet { ProfileDefaults.shared.set(confirmBeforeMusicChanges, forKey: Self.confirmMusicChangesKey) }
     }

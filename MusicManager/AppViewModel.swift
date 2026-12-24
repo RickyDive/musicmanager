@@ -343,7 +343,9 @@ final class AppViewModel: ObservableObject {
     static weak var current: AppViewModel?
 
     // MARK: Dispositivo
-    @Published var device: MTPDeviceInfo?
+    @Published var device: MTPDeviceInfo? {
+        didSet { if device == nil { deviceActivityCache.removeAll() } }   // scollegato: le attività già lette si dimenticano (si rileggono al prossimo collegamento)
+    }
     /// Global ID di un dispositivo appena riconosciuto per la prima volta: finché non è nil si propone il nickname.
     @Published var nicknamePromptDeviceID: String?
     /// true = si mostra il pannello «Dispositivo non più attivo» dopo il pulsante Disconnetti (il cavo resta inserito).
@@ -688,7 +690,7 @@ final class AppViewModel: ObservableObject {
         didSet { if appleCategory != oldValue { updatePendingTransferBytes() } }   // nella Custom la barra mostra la sua dimensione
     }
     @Published var tracks: [LocalTrack] = [] {
-        didSet { deviceSummaryCache = nil; visibleTracksStore = nil; visiblePlaylistsStore = nil }   // le durate mancanti sul dispositivo si ricavano dalla libreria
+        didSet { deviceSummaryCache = nil; visibleTracksStore = nil; visiblePlaylistsStore = nil; trackIndexStore = nil }   // le durate mancanti sul dispositivo si ricavano dalla libreria
     }
     @Published var playlists: [TrackGroup<LocalTrack>] = [] {
         didSet { rebuildPlaylistMembership(); visiblePlaylistsStore = nil }
@@ -725,6 +727,239 @@ final class AppViewModel: ObservableObject {
     /// Playlist del dispositivo (id, titolo) che contengono il brano; vuoto se non sta in nessuna.
     func devicePlaylistsContaining(_ track: DeviceTrack) -> [(id: String, title: String)] {
         deviceMembership[track.id] ?? []
+    }
+
+    // MARK: - PowerSong (2.6, Custom Wizard; metodo provvisorio: voce del menu contestuale)
+
+    /// Segna come PowerSong i brani indicati, o toglie il segno se lo sono già tutti. L'archivio è dell'utente attivo
+    /// (`PowerSongStore`); non si scrive nulla nei brani né in Musica.
+    /// Tutti i brani indicati (della libreria attiva) sono PowerSong, anche se segnati in un'altra libreria.
+    func allPowerSongs(ids: Set<String>) -> Bool {
+        // Il menu di ogni riga lo chiede mentre si disegna la lista: niente scansione della libreria, solo ricerche nell'indice.
+        guard !ids.isEmpty else { return false }
+        let index = trackIndex()
+        var found = 0
+        for id in ids {
+            guard let track = index[id] else { continue }
+            guard PowerSongStore.shared.contains(track) else { return false }
+            found += 1
+        }
+        return found > 0
+    }
+
+    /// Indice «id → brano» della libreria attiva, ricostruito la prima volta dopo ogni cambio di `tracks`.
+    private var trackIndexStore: [String: LocalTrack]?
+    private func trackIndex() -> [String: LocalTrack] {
+        if let index = trackIndexStore { return index }
+        let index = Dictionary(tracks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        trackIndexStore = index
+        return index
+    }
+
+    func togglePowerSong(ids: Set<String>) {
+        let index = trackIndex()
+        let picked = ids.compactMap { index[$0] }
+        guard !picked.isEmpty else { return }
+        let marked = PowerSongStore.shared.toggle(picked)
+        AppLog.event("powersong", "\(picked.count) brani \(marked ? "segnati come PowerSong" : "tolti dalle PowerSong"); PowerSong dell'utente: \(PowerSongStore.shared.count)")
+        objectWillChange.send()
+    }
+
+    /// Doppio clic sulla copertina del player: segna/toglie la PowerSong del brano in ascolto (anche se non è nell'elenco della
+    /// libreria attiva, p. es. dopo un cambio di libreria). Restituisce true se ora è segnata.
+    @discardableResult
+    func togglePlayerPowerSong() -> Bool {
+        guard let tr = playerTrack else { return false }
+        let marked = PowerSongStore.shared.toggle([tr])
+        if !marked { PowerSongStore.shared.noteRemovedByPlayer(tr.id) }   // con il filtro «solo PowerSong» resta in elenco
+        AppLog.event("powersong", "dal player: \(tr.title) \(marked ? "segnato come PowerSong" : "tolto dalle PowerSong"); PowerSong dell'utente: \(PowerSongStore.shared.count)")
+        objectWillChange.send()
+        return marked
+    }
+
+    // MARK: - PowerSong dai preferiti di Apple Music (2.6)
+
+    /// Una volta per profilo utente: il foglio dei preferiti si è già risolto (scelta fatta, «Non chiedere più» o nessun preferito utilizzabile).
+    private var favoritesAskedKey: String { "powersong_favorites_asked." + ProfileStorage.activePrefix }
+    private var favoritesDialogOpen = false
+
+    /// Alla prima apertura della 2.6 (dopo il caricamento della libreria): se Musica è già aperta e ha preferiti utilizzabili come
+    /// PowerSong, propone di sceglierli. Silenzioso in ogni altro caso; con «Più tardi» ripropone all'apertura dopo.
+    func offerFavoritePowerSongsIfNeeded() async {
+        guard !UserDefaults.standard.bool(forKey: favoritesAskedKey) else { return }
+        // Lascia passare benvenuto e novità, che hanno la precedenza.
+        try? await Task.sleep(nanoseconds: 2_000_000_000)
+        var waited = 0
+        while NSApp.modalWindow != nil && waited < 60 { try? await Task.sleep(nanoseconds: 1_000_000_000); waited += 1 }
+        await presentFavoritePowerSongs(automatic: true)
+    }
+
+    /// Voce di menu «Importa i preferiti come PowerSong…».
+    func importFavoritePowerSongs() {
+        Task { await presentFavoritePowerSongs(automatic: false) }
+    }
+
+    private func scanFavorites(_ ids: [String]) -> FavoriteScan {
+        let index = trackIndex()
+        var scan = FavoriteScan()
+        var seen = Set<String>()
+        for id in ids where seen.insert(id).inserted {
+            scan.total += 1
+            guard let track = index[id] else { scan.notInLibrary += 1; continue }
+            if track.isDeviceOnly || !track.isTransferable { scan.notTransferable += 1; continue }
+            if PowerSongStore.shared.contains(track) { scan.alreadyPowerSong += 1; scan.alreadyIDs.insert(track.id) }
+            scan.candidates.append(track)
+        }
+        // Ordine alfabetico per titolo (poi artista): gli artisti si mescolano, nessun raggruppamento.
+        scan.candidates.sort {
+            let a = $0.title.localizedCaseInsensitiveCompare($1.title)
+            return a == .orderedSame ? $0.artist.localizedCaseInsensitiveCompare($1.artist) == .orderedAscending : a == .orderedAscending
+        }
+        return scan
+    }
+
+    private func presentFavoritePowerSongs(automatic: Bool) async {
+        guard !favoritesDialogOpen else { return }
+        if automatic {
+            // Da solo non avvia Musica e non tocca la libreria remota: con Musica chiusa riprova all'apertura dopo.
+            guard externalLibraryID == nil, !tracks.isEmpty, AppleMusicScripting.isMusicRunning else { return }
+        } else if externalLibraryID != nil || tracks.isEmpty {
+            showBPMProbe(title: t("favps_title"), text: t("favps_only_local"))
+            return
+        }
+        favoritesDialogOpen = true
+        let ids: [String]
+        do {
+            ids = try await AppleMusicScripting.favoriteTrackIDs()
+        } catch {
+            AppLog.event("powersong", "preferiti di Musica: lettura non riuscita: \(error.localizedDescription)")
+            if !automatic {
+                showBPMProbe(title: t("favps_title"), text: t("favps_error", error.localizedDescription) + "\n\n" + t("favps_error_hint"))
+            }
+            favoritesDialogOpen = false
+            return
+        }
+        guard externalLibraryID == nil else { favoritesDialogOpen = false; return }   // libreria cambiata durante la lettura
+        let scan = scanFavorites(ids)
+        AppLog.event("powersong", "preferiti di Musica: \(scan.total) letti, \(scan.candidates.count) nell'elenco, \(scan.alreadyPowerSong) già PowerSong (spuntati), \(scan.notTransferable) non trasferibili, \(scan.notInLibrary) fuori libreria")
+        if scan.newCount == 0 {
+            if automatic {
+                UserDefaults.standard.set(true, forKey: favoritesAskedKey)
+            } else {
+                let detail = scan.excludedLine.isEmpty ? "" : "\n" + scan.excludedLine
+                showBPMProbe(title: t("favps_title"), text: t("favps_none") + "\n\n" + scan.summaryLine + detail)
+            }
+            favoritesDialogOpen = false
+            return
+        }
+        onNextRunLoop { [weak self] in
+            GlassModalPresenter.run { close in
+                FavoritePowerSongsView(scan: scan, automatic: automatic) { choice in
+                    self?.finishFavoritePowerSongs(choice)
+                    close()
+                }
+            }
+            self?.favoritesDialogOpen = false
+        }
+    }
+
+    private func finishFavoritePowerSongs(_ choice: FavoriteChoice) {
+        switch choice {
+        case .apply(let add, let remove):
+            PowerSongStore.shared.add(add)
+            PowerSongStore.shared.remove(remove)
+            UserDefaults.standard.set(true, forKey: favoritesAskedKey)
+            AppLog.event("powersong", "dai preferiti: \(add.count) segnati, \(remove.count) tolti; PowerSong dell'utente: \(PowerSongStore.shared.count)")
+            objectWillChange.send()
+        case .never:
+            UserDefaults.standard.set(true, forKey: favoritesAskedKey)
+        case .later:
+            break
+        }
+    }
+
+    // MARK: - Avvisi
+
+    /// Avviso semplice con un solo pulsante «Chiudi».
+    private func showBPMProbe(title: String, text: String) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = text
+        alert.addButton(withTitle: t("button_close"))
+        alert.runModal()
+    }
+
+    // MARK: - Custom Wizard: finestra (2.6, passo 5)
+
+    /// Finestra del Wizard aperta (nil = chiusa); la presenta `ContentView`.
+    @Published var wizardRequest: WizardModel?
+
+    /// Apre la finestra del Custom Wizard (bacchetta magica nell'intestazione della Custom, o menu «Wizard»).
+    /// Per ora solo con la libreria locale.
+    func showWizard(pace: ActivePaceInfo? = nil) {
+        guard wizardRequest == nil else { return }
+        guard !tracks.isEmpty else {
+            showBPMProbe(title: t("wizard_title"), text: t("wizard_no_tracks"))
+            return
+        }
+        // Lavora sulla libreria attiva (locale, remota o «Unità esterna»): la scelta si fa dalla finestra principale.
+        var libraryName: String?
+        if let id = externalLibraryID {
+            libraryName = AppSettings.shared.remoteLibraries.first { $0.id == id }?.nickname
+                ?? AppSettings.shared.driveLibraries.first { $0.id == id }?.nickname
+        }
+        // Cadenza dai file FIT: si usa l'archivio già presente (nessun dispositivo collegato = quello aggiornato per ultimo).
+        // L'archivio si aggiorna una volta sola, al collegamento del dispositivo (`loadDeviceImage`), non all'apertura del Wizard.
+        let fitID = device != nil ? deviceXMLInfo?.id : nil
+        wizardRequest = WizardModel(source: tracks, existingTracks: customPlaylistEntries.map { $0.track },
+                                    isLocalLibrary: externalLibraryID == nil, libraryName: libraryName, activePace: pace,
+                                    cadenceBins: FITCadenceStore.bins(for: fitID))
+    }
+
+    private var fitRefreshRunning = false
+    /// Vero solo mentre la lettura dei file FIT sta davvero parlando con il dispositivo (frazioni di secondo): le operazioni dell'utente aspettano che finisca
+    /// (`waitForFITRead`), così non si mescolano mai sull'orologio.
+    private var fitReadingNow = false
+
+    /// Legge i file FIT nuovi del dispositivo collegato (solo `Garmin/SUMMARY`, solo quelli non ancora letti), li aggiunge
+    /// all'archivio `FITCadence.json` e aggiorna la tabella del Wizard aperto. Si chiama una volta per collegamento (non agli aggiornamenti
+    /// di playlist o altro: lì i file FIT non cambiano). Aspetta che il dispositivo non sia occupato (fino a 2 minuti). Silenzioso: senza
+    /// dispositivo o in caso di errore non fa nulla.
+    func refreshFITCadence() {
+        guard device != nil, let id = deviceXMLInfo?.id, !id.isEmpty, !fitRefreshRunning else { return }
+        fitRefreshRunning = true
+        Task {
+            var waited = 0.0
+            while isBusy, waited < 120 { try? await Task.sleep(nanoseconds: 500_000_000); waited += 0.5 }
+            guard let info = device, deviceXMLInfo?.id == id, !isBusy else { fitRefreshRunning = false; return }
+            fitReadingNow = true   // nello stesso passo del controllo di isBusy: nessuna operazione può inserirsi in mezzo
+            await readFITCadence(info: info, id: id)
+        }
+    }
+
+    private func readFITCadence(info: MTPDeviceInfo, id: String) async {
+        let mtp = self.mtp
+        let storageIDs = info.storages.map(\.id)
+        let known = FITCadenceStore.data(for: id)?.seen ?? [:]
+        do {
+            let started = Date()
+            let outcome = await FITDeviceReader.read(mtp: mtp, storageIDs: storageIDs, known: known)
+            fitRefreshRunning = false
+            fitReadingNow = false
+            guard outcome.folderFound else { return }
+            if !outcome.sizes.isEmpty || known.isEmpty { FITCadenceStore.merge(deviceID: id, outcome: outcome) }
+            AppLog.event("fit", "archivio aggiornato: \(outcome.sizes.count) file nuovi su \(outcome.filesOnDevice), \(outcome.failed) non letti, \(String(format: "%.1f", Date().timeIntervalSince(started))) s")
+            if let model = wizardRequest, device != nil, deviceXMLInfo?.id == id {
+                model.cadenceBins = FITCadenceStore.bins(for: id)
+            }
+        }
+    }
+
+    /// «Aggiungi alla Custom» della finestra del Wizard: accoda i brani nell'ordine scelto (senza riordinarli per album).
+    func addWizardTracksToCustomPlaylist(_ list: [LocalTrack]) {
+        guard !list.isEmpty else { return }
+        applyTracksToCustomPlaylist(list, originPlaylistTitle: nil)
+        appleCategory = .customPlaylist
     }
 
     // MARK: - Trova simili
@@ -1751,6 +1986,71 @@ final class AppViewModel: ObservableObject {
 
     // MARK: - Wrapper errori / busy
 
+    /// Aspetta (al massimo 10 s) che la lettura dei file FIT di fondo finisca: nessuna operazione MTP si mescola a un'altra sul dispositivo.
+    private func waitForFITRead() async {
+        var waited = 0.0
+        while fitReadingNow, waited < 10 { try? await Task.sleep(nanoseconds: 50_000_000); waited += 0.05 }
+    }
+
+    // MARK: Attività dal dispositivo (bozza per l'elenco della 2.7)
+
+    /// Attività dell'orologio già lette in questo collegamento (sport, distanza, durata, nome, inizio): solo in memoria, si svuota alla disconnessione
+    /// e alla chiusura dell'app. Nessun file su disco.
+    private var deviceActivityCache: [String: DeviceActivityFile] = [:]
+
+    /// Quante delle attività da decodificare (le più recenti, fino a `summaryLimit`) sono rimaste senza dettagli nell'ultimo elenco: lettura interrotta (cavo staccato)
+    /// o file non leggibile. Lo legge il foglio di Run Map per avvisare e proporre di rileggere.
+    private(set) var deviceListUnread = 0
+    /// Vero se l'orologio è sparito mentre l'elenco si leggeva (cavo staccato): l'elenco può essere vuoto o parziale senza che il dispositivo sia davvero senza attività.
+    private(set) var deviceListInterrupted = false
+
+    private static func deviceActivityKey(_ f: DeviceActivityFile) -> String {
+        "\(f.storageID)|\(f.pending ? "p" : "a")|\(f.name)|\(f.size)|\(Int(f.modified.timeIntervalSince1970))"
+    }
+
+    /// Elenco dei file di attività completi dell'orologio collegato (`Garmin/Activity`). nil se non c'è un dispositivo o se l'app sta già lavorando con lui.
+    /// Come ogni operazione sul dispositivo accende `isBusy`: finché dura, menu e pulsanti dell'app sono disattivati.
+    func listDeviceActivities() async -> [DeviceActivityFile]? {
+        guard let info = device, !isBusy else { return nil }
+        var found: [DeviceActivityFile] = []
+        await perform(t("runmap_device_listing")) {
+            found = await FITDeviceActivities.list(mtp: mtp, storageIDs: info.storages.map(\.id))
+            // Sport, distanza e durata delle più recenti: una copia temporanea alla volta, cancellata subito dopo la lettura. Le attività già lette in
+            // questo collegamento (stesso nome, dimensione e data di modifica) si riprendono dalla memoria: si leggono solo quelle nuove o cambiate.
+            let limit = min(found.count, FITDeviceActivities.summaryLimit)
+            var toRead: [Int] = []
+            for i in 0..<limit {
+                if let c = deviceActivityCache[Self.deviceActivityKey(found[i])] {
+                    found[i].sport = c.sport; found[i].subSport = c.subSport; found[i].distance = c.distance
+                    found[i].duration = c.duration; found[i].sportName = c.sportName; found[i].start = c.start
+                } else {
+                    toRead.append(i)
+                }
+            }
+            for (n, i) in toRead.enumerated() {
+                status = String(format: t("runmap_device_scanning"), n + 1, toRead.count)
+                found[i] = await FITDeviceActivities.withSummary(mtp: mtp, file: found[i])
+                if found[i].sport != nil || found[i].duration != nil { deviceActivityCache[Self.deviceActivityKey(found[i])] = found[i] }   // una lettura fallita non si ricorda
+            }
+            deviceListUnread = (0..<limit).filter { found[$0].sport == nil && found[$0].duration == nil }.count
+            deviceListInterrupted = (device == nil)
+            found.sort { $0.activityDate > $1.activityDate }
+            status = String(format: t("runmap_device_found"), found.count)
+        }
+        return found
+    }
+
+    /// Copia un'attività dell'orologio in una cartella temporanea (da cancellare dopo la lettura) e restituisce il file; nil in caso di errore.
+    func downloadDeviceActivity(_ file: DeviceActivityFile) async -> URL? {
+        guard device != nil, !isBusy else { return nil }
+        var url: URL?
+        await perform(t("runmap_device_reading")) {
+            url = await FITDeviceActivities.download(mtp: mtp, file: file)
+            status = url == nil ? "⚠️ " + t("runmap_device_failed") : t("runmap_device_read_done")
+        }
+        return url
+    }
+
     private func perform(_ message: String, scope: BusyScope = .device, _ work: () async throws -> Void) async {
         // Task.yield() prima di toccare qualunque @Published: se questa funzione viene chiamata
         // da un .task che parte nello stesso istante in cui la vista appare (es. il
@@ -1759,6 +2059,7 @@ final class AppViewModel: ObservableObject {
         // (causa più comune dell'avviso innocuo ma rumoroso "Publishing changes from within
         // view updates").
         await Task.yield()
+        await waitForFITRead()   // priorità: l'operazione dell'utente parte quando la lettura FIT in corso (pochi decimi di secondo) ha finito
         let performStart = Date()
         busyScope = scope
         isBusy = true
@@ -2628,6 +2929,35 @@ final class AppViewModel: ObservableObject {
 
     func seekPlayer(to time: TimeInterval) {
         player.seek(to: time)
+    }
+
+    /// Riprende la Custom Playlist dal punto dato (secondi dall'inizio della playlist): al ritorno dalla Run Map aperta dalla barra del runner.
+    /// Usa la Custom com'è adesso (brani aggiunti, spostati o composti nel frattempo); un brano solo sul dispositivo si salta al successivo.
+    func resumeCustom(atPlaylistSeconds seconds: Double) {
+        let entries = customPlaylistEntries
+        var start = 0.0
+        var found: (index: Int, within: Double)?
+        for (i, e) in entries.enumerated() where e.track.duration > 0 {
+            if seconds < start + e.track.duration { found = (i, max(0, seconds - start)); break }
+            start += e.track.duration
+        }
+        guard var (i, within) = found else { return }
+        if entries[i].track.isDeviceOnly {
+            guard let next = entries[(i + 1)...].firstIndex(where: { !$0.track.isDeviceOnly && $0.track.duration > 0 }) else { return }
+            i = next
+            within = 0
+        }
+        let track = entries[i].track
+        let name = customPlaylistName.isEmpty ? CatalogCategory.customPlaylist.title : customPlaylistName
+        play(track, queue: entries.map(\.track).filter { !$0.isDeviceOnly }, source: PlaybackSource(name: name, category: .customPlaylist))
+        guard within > 1 else { return }
+        Task { [weak self] in
+            for _ in 0..<50 {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                guard let self, self.playerTrack?.id == track.id else { return }
+                if self.player.duration > 0 { self.player.seek(to: within); return }
+            }
+        }
     }
 
     func playNextInQueue() { advanceQueue(auto: false) }
@@ -4009,6 +4339,7 @@ final class AppViewModel: ObservableObject {
                 // Un dispositivo senza musica non si registra (nessuna impostazione dedicata, nessun nickname).
                 deviceIsRegistered = media?.isMusicCapable != false
                 deviceXMLData = xml
+                if media?.isMusicCapable != false { refreshFITCadence() }   // archivio della cadenza: una volta, al collegamento
                 if media?.isMusicCapable != false {
                     // Dispositivo memorizzato (dati aggiornati a ogni collegamento) o nuovo (si propone il nickname).
                     // Profili utente: un dispositivo che appartiene a un altro utente propone il cambio (alert in `ContentView`);
@@ -5633,7 +5964,8 @@ final class AppViewModel: ObservableObject {
             },
             onSendToWatch: { [weak self] in Task { await self?.sendCustomPlaylistToDevice() } },
             onSaveToAppleMusic: { [weak self] in Task { await self?.saveCustomPlaylistToAppleMusic() } },
-            isBusy: isBusy
+            isBusy: isBusy,
+            onWizard: { [weak self] pace in self?.showWizard(pace: pace) }
         )
     }
 

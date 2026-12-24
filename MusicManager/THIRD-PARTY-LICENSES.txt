@@ -23,5 +23,12 @@ Le librerie sono file .dylib separati: puoi sostituirle con una tua versione com
 
 Full license text / Testo completo: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
 
+This app also bundles one font (Contents/Resources, used only for the Run Map data dial):
+Questa app incorpora anche un carattere (Contents/Resources, usato solo per il quadrante dei dati di Run Map):
+
+3. Rajdhani Tabular Medium – Rajdhani Medium 1.201 (Copyright (c) 2014 Indian Type Foundry), digits re-spaced to a common width (tabular figures), outlines unchanged, renamed. SIL Open Font License, Version 1.1
+   Rajdhani Medium 1.201 (Indian Type Foundry), cifre a larghezza uniforme (tabulari), contorni invariati, rinominato.
+   http://scripts.sil.org/OFL  (full text / testo completo: OFL.txt, next to the font file / accanto al file del carattere)
+
 Music Manager is an independent project, not affiliated with or endorsed by Garmin or Apple.
 Music Manager è un progetto indipendente, non affiliato né approvato da Garmin o Apple.

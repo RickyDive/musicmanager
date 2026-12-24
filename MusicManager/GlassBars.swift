@@ -66,14 +66,16 @@ struct SheetFrame: ViewModifier {
     let width: CGFloat
     let height: CGFloat
     var fill = false
+    /// Quota dell'altezza della finestra principale che il pannello può usare (0,90 per tutti; il Custom Wizard ne usa di più).
+    var heightFraction: CGFloat = 0.90
     @Environment(\.windowHeight) private var windowHeight
     @Environment(\.inGlassPanel) private var inGlassPanel
     func body(content: Content) -> some View {
         // Nei pannelli di vetro (finestra a parte, senza l'ambiente della principale) l'altezza viene dalla finestra principale,
         // tolto il margine trasparente del vetro (2 × 28).
         let mainHeight = MainWindowMetrics.shared.height
-        let limit = windowHeight > 0 ? max(300, windowHeight * 0.90)
-            : (inGlassPanel && mainHeight > 0 ? max(300, mainHeight * 0.90 - 56) : height)
+        let limit = windowHeight > 0 ? max(300, windowHeight * heightFraction)
+            : (inGlassPanel && mainHeight > 0 ? max(300, mainHeight * heightFraction - 56) : height)
         content.frame(width: width, height: fill ? limit : min(height, limit))
     }
 }

@@ -54,6 +54,13 @@ struct MusicManagerApp: App {
         .windowResizability(.contentSize)
         .restorationBehavior(.disabled)
         .defaultLaunchBehavior(.suppressed)
+        // Run Map (2.6): traccia di un'attività FIT su uno sfondo neutro; si apre da File ▸ Apri attività…, non all'avvio.
+        Window(t("runmap_window_title"), id: "runmap") {
+            TintedRoot { RunMapView().buttonStyle(.flat) }
+        }
+        .defaultSize(width: 944, height: 528)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(.suppressed)
         // macOS aggiunge da solo la voce "Impostazioni…" (⌘,) nel menu dell'app per questa scena.
         Settings {
             TintedRoot { SettingsView().buttonStyle(.flat) }
@@ -103,6 +110,7 @@ final class MenuState: ObservableObject {
 struct FileMenuCommands: Commands {
     @ObservedObject private var loc = LocalizationManager.shared   // ridisegna le voci al cambio di lingua
     @ObservedObject private var menu = MenuState.shared
+    @Environment(\.openWindow) private var openWindow
     private var vm: AppViewModel? { menu.vm }
 
     var body: some Commands {
@@ -118,12 +126,32 @@ struct FileMenuCommands: Commands {
             .labelStyle(.titleAndIcon)
             .disabled(vm == nil || menu.isBusy || menu.customPlaylistEmpty)
             Divider()
+            // Run Map: sceglie un file FIT dal Mac e apre la finestra con la traccia.
+            Button(t("menu_open_activity"), systemImage: "figure.run") {
+                if RunMapModel.chooseAndLoad() { openWindow(id: "runmap") }
+            }
+            .labelStyle(.titleAndIcon)
+            // Run Map: apre la finestra direttamente sull'elenco delle attività dell'orologio collegato (come «Dal dispositivo…» nella finestra).
+            Button(t("menu_open_activity_device"), systemImage: "applewatch") {
+                RunMapModel.shared.requestDeviceList()
+                openWindow(id: "runmap")
+            }
+            .labelStyle(.titleAndIcon)
+            .disabled(vm == nil || !menu.hasDevice || menu.isBusy)
+            Divider()
             Button(t("menu_reload_library"), systemImage: "arrow.clockwise") {
                 guard let vm else { return }
                 Task { await vm.loadLibrary(reloadRemote: true) }
             }
             .labelStyle(.titleAndIcon)
             .keyboardShortcut("r", modifiers: .command)
+            .disabled(vm == nil || menu.isBusy)
+            Divider()
+            // 2.6: i brani preferiti (stella) di Apple Music, da scegliere come PowerSong.
+            Button(t("menu_favorites_powersong"), systemImage: "dumbbell") {
+                vm?.importFavoritePowerSongs()
+            }
+            .labelStyle(.titleAndIcon)
             .disabled(vm == nil || menu.isBusy)
         }
         // Menu Modifica: non serve all'app, si toglie per intero (le voci qui; la voce di menu in `AppDelegate.removeEditMenu`).
@@ -456,6 +484,11 @@ struct HelpMenuCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .help) {
+            Button(t("help_whats_new"), systemImage: "sparkles") {
+                onNextRunLoop { WhatsNew.present() }
+            }
+            .labelStyle(.titleAndIcon)
+            Divider()
             Button(t("help_copy_diagnostics"), systemImage: "doc.on.clipboard") {
                 Diagnostics.copy(for: vm)
                 vm?.status = t("status_diagnostics_copied")

@@ -29,6 +29,7 @@ struct ContentView: View {
     @ObservedObject private var reach = LibraryReachability.shared
     @ObservedObject private var driveRoots = DriveRootCache.shared
     @ObservedObject private var customPlayInfo = CustomPlayInfoStore.shared
+    @Environment(\.openWindow) private var openWindow
     @ObservedObject private var remoteLoader = RemoteLibraryManager.shared
     @State private var confirmDelete = false
     @State private var showDeleteSheet = false
@@ -236,6 +237,7 @@ struct ContentView: View {
         }
         .task {
             await vm.loadLibrary()
+            await vm.offerFavoritePowerSongsIfNeeded()   // 2.6: preferiti di Apple Music come PowerSong (una volta per utente)
         }
         // Connessione automatica se l'orologio risulta già collegato via USB all'apertura
         // dell'app: senza questo, bisognerebbe staccare e riattaccare il cavo (o premere
@@ -250,6 +252,15 @@ struct ContentView: View {
                         var hideNextTime = true
                         GlassModalPresenter.run { close in WelcomeView { hideNextTime = $0; close() } }
                         if hideNextTime { UserDefaults.standard.set(true, forKey: "welcome_seen_2_1") }
+                        WhatsNew.markSeen()   // primo avvio assoluto: solo il benvenuto, la versione corrente conta come vista
+                    }
+                }
+            } else if WhatsNew.shouldShowAtLaunch {
+                // Novità della versione principale (solo build stabili): in primo piano, prima degli altri avvisi dell'app.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    onNextRunLoop {
+                        WhatsNew.markSeen()
+                        WhatsNew.present()
                     }
                 }
             }
@@ -503,7 +514,10 @@ struct ContentView: View {
             sendToDevice: { Task { await vm.sendSelectedTracksToDevice() } },
             sendToPlaylist: { vm.addSelectedTracksToCustomPlaylist() },
             fixArtwork: { vm.startFixArtwork() },
-            findSimilar: { vm.findSimilar(to: $0) }
+            findSimilar: { vm.findSimilar(to: $0) },
+            togglePowerSong: { vm.togglePowerSong(ids: $0) },
+            allPowerSongs: { vm.allPowerSongs(ids: $0) },
+            isPowerSong: { PowerSongStore.shared.contains($0) }
         )
     }
 
@@ -598,6 +612,12 @@ struct ContentView: View {
                                            isInPlaylist: vm.playbackSource?.category == .customPlaylist
                                                ? false : (vm.playerTrack.map { !vm.playlistsContaining($0).isEmpty } ?? false),
                                            customInfo: vm.playbackSource?.category == .customPlaylist ? customPlayInfo.info : nil,
+                                           onOpenRunMap: {
+                                               guard let c = customPlayInfo.info, c.trackID == vm.playerTrack?.id else { return }
+                                               if RunMapModel.startFromCustom(info: c, playlistSeconds: c.startSeconds + vm.player.currentTime) { openWindow(id: "runmap") }
+                                           },
+                                           isPowerSong: vm.playerTrack.map { PowerSongStore.shared.contains($0) } ?? false,
+                                           onTogglePowerSong: { vm.togglePlayerPowerSong() },
                                            height: topReservedHeight)
             }
         }
@@ -3568,6 +3588,9 @@ private struct SimpleGlassPanels: ViewModifier {
             .onChange(of: vm.similarRequest?.id) { _, id in
                 if id != nil { onNextRunLoop { presentSimilar() } }
             }
+            .onChange(of: vm.wizardRequest != nil) { _, on in
+                if on { onNextRunLoop { presentWizard() } }
+            }
             .onChange(of: vm.pendingClearCustomPlaylist) { _, on in
                 if on { onNextRunLoop { presentClearPlaylist() } }
             }
@@ -3656,6 +3679,19 @@ private struct SimpleGlassPanels: ViewModifier {
             DeviceUpdateSheet(rows: rows, onOK: { close() }, onIgnore: { ignored = true; close() })
         }
         if ignored { vm.ignorePendingUpdates() } else { vm.closeUpdateSheet() }
+    }
+
+    /// Custom Wizard (2.6, passo 5): pannello di vetro. «Aggiungi alla Custom» si esegue a pannello chiuso, come in «Trova simili».
+    private func presentWizard() {
+        guard let model = vm.wizardRequest else { return }
+        var picked: [LocalTrack]?
+        GlassModalPresenter.run(opacity: WizardSheet.backgroundOpacity) { close in
+            WizardSheet(model: model, vm: vm, player: vm.player,
+                        onAdd: { picked = $0; close() },
+                        onCancel: { close() })
+        }
+        vm.wizardRequest = nil
+        if let picked { vm.addWizardTracksToCustomPlaylist(picked) }
     }
 
     /// «Trova simili»: pannello di vetro. Le azioni scelte (OK / Invia a Custom) si eseguono a pannello chiuso, così le finestre che

@@ -25,9 +25,14 @@ PROJ="MusicManager.xcodeproj"
 SCHEME="$(xcodebuild -project "$PROJ" -list -json | python3 -c 'import json,sys; d=json.load(sys.stdin)["project"]; print((d.get("schemes") or [""])[0])')"
 [ -n "$SCHEME" ] || { echo "Nessuno scheme trovato in $PROJ"; xcodebuild -project "$PROJ" -list; exit 1; }
 echo "Scheme: $SCHEME"
+# Prodotto Release precedente da togliere: lo script di post-build (bundle-libs.sh) gira a ogni build e riscrive librerie e BUNDLED-LIBS.txt, ma con
+# il codice invariato Xcode non rifirma l'app e il sigillo resta quello vecchio ("a sealed resource is missing or invalid").
+rm -rf build/Build/Products/Release
 xcodebuild -project "$PROJ" -scheme "$SCHEME" -configuration Release \
   -derivedDataPath build CODE_SIGN_IDENTITY="-" build
 APP="$(ls -d build/Build/Products/Release/*.app | head -1)"
+# Rete di sicurezza: a bundle completo si rifà la firma ad hoc (mantiene i permessi), così il sigillo corrisponde sempre ai file.
+codesign --force --deep --sign - --preserve-metadata=entitlements,requirements,flags "$APP"
 Scripts/verify-bundle.sh "$APP"
 
 VER="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist" | tr ' ' '-')"

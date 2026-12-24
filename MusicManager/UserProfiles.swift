@@ -326,6 +326,7 @@ final class UserProfiles: ObservableObject {
             DriveLibraryService.removeIndex(lib.id)
         }
         ProfileDefaults.removeAll(prefix: p.prefix, keys: AppSettings.perUserKeys)
+        PowerSongStore.removeFile(forPrefix: p.prefix)   // le sue PowerSong (2.6)
         ProfilePhotoStore.remove(id: p.id)
         profiles.removeAll { $0.id == id }
         save()
@@ -362,15 +363,15 @@ struct ProfileAvatar: View {
                             .frame(width: size, height: size).clipped()
                     } else {
                         Circle().fill(settings.accentColor)
-                        Image(systemName: "person.fill").font(.system(size: size * 0.5, weight: .semibold)).foregroundStyle(.white)
+                        Image(systemName: "person.fill").font(.system(size: size * 0.5, weight: .semibold)).foregroundStyle(settings.onAccentColor)
                     }
                 case "symbol":
                     Circle().fill(settings.accentColor)
                     Image(systemName: p.avatarValue.isEmpty ? "person.fill" : p.avatarValue)
-                        .font(.system(size: size * 0.5, weight: .semibold)).foregroundStyle(.white)
+                        .font(.system(size: size * 0.5, weight: .semibold)).foregroundStyle(settings.onAccentColor)
                 default:
                     Circle().fill(settings.accentColor)
-                    Text(p.letter).font(.system(size: size * 0.5, weight: .semibold)).foregroundStyle(.white)
+                    Text(p.letter).font(.system(size: size * 0.5, weight: .semibold)).foregroundStyle(settings.onAccentColor)   // lettera e simboli: bianco o nero, il più leggibile sul colore dell'avatar
                 }
             } else {
                 Circle().strokeBorder(Color.secondary, lineWidth: 1.5)
@@ -532,7 +533,7 @@ struct UserProfileMenu: View {
             }
             .padding(.horizontal, 8)
             .frame(width: Self.settingsBoxWidth, height: 46)
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(settings.highlightColor, lineWidth: 1.5))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(settings.chromeHighlightColor, lineWidth: 1.5))
             .contentShape(RoundedRectangle(cornerRadius: 8))
         }
     }
@@ -648,7 +649,7 @@ struct ProfileEditorSheet: View {
                     Button { symbol = s } label: {
                         Image(systemName: s).font(.system(size: 15))
                             .frame(width: 34, height: 30)
-                            .background(symbol == s ? AppSettings.shared.highlightColor : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+                            .background(symbol == s ? AppSettings.shared.chromeHighlightColor : Color.clear, in: RoundedRectangle(cornerRadius: 6))
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)

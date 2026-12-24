@@ -67,7 +67,17 @@ struct MiniPlayerView: View {
     var isInPlaylist: Bool = false
     /// Riproduzione dalla Custom Playlist: dettagli della riga (numero, tempo progressivo, km PacePro…), al posto dell'icona «in playlist».
     var customInfo: CustomPlayInfo? = nil
+    /// Doppio clic sulla barra del runner (Custom con PacePro): apre la Run Map dal punto in cui si è.
+    var onOpenRunMap: (() -> Void)? = nil
+    /// PowerSong (2.6): il brano in ascolto è una PowerSong (distintivo sull'angolo della copertina) e il doppio clic sulla
+    /// copertina la segna o la toglie. La chiusura restituisce true se ora è segnata, false se è stata tolta (per il lampo).
+    var isPowerSong: Bool = false
+    var onTogglePowerSong: (() -> Bool)? = nil
     let height: CGFloat
+
+    /// Lampo sulla copertina dopo il doppio clic: true = segnata, false = tolta, nil = nessuno.
+    @State private var powerFlash: Bool? = nil
+    @State private var powerFlashToken = 0
 
     @State private var showQueue = false
     /// Volume prima del mute (per il ripristino con un secondo click sull'altoparlante).
@@ -80,7 +90,42 @@ struct MiniPlayerView: View {
         HStack(alignment: .top, spacing: 12) {
             artworkView
                 .frame(width: height, height: height)
+                .clipped()   // la copertina «fill» non deve sporgere dal quadrato: gli angoli dei distintivi restano proporzionati
+                .overlay(alignment: .bottomTrailing) {
+                    // Distintivo fisso, traslucido (si vede la copertina sotto): il brano in ascolto è una PowerSong.
+                    if isPowerSong, track != nil {
+                        let d = max(18, height * 0.17)
+                        Image(systemName: "dumbbell.fill")
+                            .font(.system(size: d * 0.5, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.90))
+                            .frame(width: d, height: d)
+                            .background(Circle().fill(.ultraThinMaterial).opacity(0.8))
+                            .background(Circle().fill(Color.accentColor.opacity(0.30)))
+                            .overlay(Circle().strokeBorder(.white.opacity(0.25), lineWidth: 0.5))
+                            .padding(max(3, height * 0.025))
+                            .transition(.opacity)
+                    }
+                }
+                .overlay {
+                    // Lampo grande dopo il doppio clic: manubrio pieno = segnata, barrato = tolta.
+                    if let flash = powerFlash {
+                        ZStack {
+                            Circle().fill(Color.black.opacity(0.55))
+                            Group {
+                                if flash { Image(systemName: "dumbbell.fill").resizable().scaledToFit() }
+                                else { Image(nsImage: PowerSongIcon.slashed).resizable().scaledToFit() }
+                            }
+                            .foregroundStyle(.white)
+                            .padding(height * 0.2)
+                        }
+                        .frame(width: height * 0.6, height: height * 0.6)
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                    }
+                }
                 .clipShape(RoundedRectangle(cornerRadius: 8))
+                .contentShape(RoundedRectangle(cornerRadius: 8))
+                .onTapGesture(count: 2) { togglePowerSongFromCover() }
+                .help(track != nil && onTogglePowerSong != nil ? t("tooltip_player_powersong") : "")
 
             if let track {
                 VStack(alignment: .leading, spacing: customInfo != nil ? 4 : 6) {   // con la tabella Runner gli spazi si stringono
@@ -183,8 +228,9 @@ struct MiniPlayerView: View {
                         runnerTable(c)
                         Spacer(minLength: 0)
                         RunnerProgressLine(fraction: fraction, isPlaying: player.isPlaying,
-                                           endText: c.totalKm.formatted(.number.precision(.fractionLength(1))) + " " + c.unit)
-                            .help(t("custom_live_forecast_help"))
+                                           endText: c.totalKm.formatted(.number.precision(.fractionLength(1))) + " " + c.unit,
+                                           onOpen: onOpenRunMap)
+                            .help(t("custom_live_forecast_help") + (onOpenRunMap == nil ? "" : "\n" + t("runmap_open_from_custom_help")))
                     }
                 }
                 // Larghezza vincolata a quella del pannello: barra di riproduzione e volume seguono la finestra.
@@ -447,7 +493,7 @@ struct MiniPlayerView: View {
             }.frame(width: 52, alignment: .trailing)
             Group {
                 if let r = c.liveRolling(elapsed: elapsed) ?? c.rolling {
-                    Text(r).font(.caption.monospacedDigit()).foregroundStyle(AppSettings.shared.selectionSolidColor)
+                    Text(r).font(.caption.monospacedDigit()).foregroundStyle(AppSettings.shared.accentColor)
                 }
             }.frame(width: 52, alignment: .trailing)
         }
@@ -574,6 +620,19 @@ struct MiniPlayerView: View {
             AirPlayButton(player: player.routePlayer)
                 .frame(width: 22, height: 22)
                 .help(t("tooltip_player_airplay"))
+        }
+    }
+
+    /// Doppio clic sulla copertina: segna/toglie la PowerSong e mostra il lampo (si spegne dopo circa un secondo).
+    private func togglePowerSongFromCover() {
+        guard track != nil, let onTogglePowerSong else { return }
+        let marked = onTogglePowerSong()
+        powerFlashToken += 1
+        let token = powerFlashToken
+        withAnimation(.spring(response: 0.25, dampingFraction: 0.7)) { powerFlash = marked }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+            guard token == powerFlashToken else { return }
+            withAnimation(.easeOut(duration: 0.25)) { powerFlash = nil }
         }
     }
 
@@ -744,6 +803,7 @@ struct RunnerProgressLine: View {
     let fraction: Double
     let isPlaying: Bool
     let endText: String
+    var onOpen: (() -> Void)? = nil
     private let runnerSize: CGFloat = 13   // 2.5.1: altezza del glifo = altezza del triangolo Play (misurata dallo screenshot: Play 27 px, runner a 18 pt 38 px → 13 pt)
 
     /// Di quanto l'intero percorso (barra, runner, km finali) è spostato in basso rispetto alla composizione precedente, senza cambiarne
@@ -766,6 +826,8 @@ struct RunnerProgressLine: View {
             Text(endText).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
         }
         .offset(y: lowering)
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) { onOpen?() }
     }
 
     /// Verde del simbolo `figure.run` di SF Symbols (campionato dallo screenshot di Riccardo, 15/11): richiama il runner di Apple.

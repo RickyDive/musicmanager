@@ -19,6 +19,7 @@ Requirements: Apple Silicon Mac, macOS 26 or later, Garmin watch with USB cable.
 
 3. On first read/send macOS asks permission to control "Music" (automation): click OK. Without it the app cannot read your library or create playlists. If you denied it by mistake: System Settings ▸ Privacy & Security ▸ Automation ▸ Music Manager ▸ enable "Music".
 4. If the watch is not detected: quit Garmin Express, Garmin Connect, OpenMTP, Android File Transfer and Image Capture, then reconnect the cable.
+5. Podcasts: to read Apple Podcasts macOS requires Full Disk Access for Music Manager (System Settings ▸ Privacy & Security ▸ Full Disk Access). Because the app is not notarized, macOS ties the permission to the exact build: after an update Music Manager can stay in the list with the switch on and still be refused. In that case switching it off and on is not enough: close the app, select it in the list, press "−", add it again with "+" (switch on), then reopen the app and open the Podcasts tab. On macOS 27.3 the system may offer to choose only some folders: to read the podcasts choose “Ignore System Protections” (Italian system: «Ignora le protezioni di sistema») and confirm.
 
 Problems? Help ▸ "Copy Diagnostic Information" and paste it in your GitHub issue. If the app cannot even open, include your macOS version and the method you used.
 

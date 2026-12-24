@@ -468,6 +468,8 @@ enum ProgressPanelPresenter {
 /// Contenitore dei pannelli modali di vetro (forma, vetro, bordo e margine trasparente come le finestre di conferma).
 private struct GlassModalContainer<Content: View>: View {
     let content: Content
+    /// Opacità fissa dello sfondo (nil = quella scelta in Impostazioni). Per i pannelli con molto testo (Custom Wizard).
+    var fixedOpacity: Double? = nil
     private let glassShape = RoundedRectangle(cornerRadius: 26, style: .continuous)
     static var margin: CGFloat { 28 }
     var body: some View {
@@ -475,7 +477,7 @@ private struct GlassModalContainer<Content: View>: View {
             .environment(\.inGlassPanel, true)
             .clipShape(glassShape)   // le fasce a tutta larghezza seguono gli angoli del pannello
             .buttonStyle(.flatRoomy)   // fuori dalla finestra principale i pulsanti non ereditano lo stile: piatti come altrove
-            .background(Color(nsColor: .windowBackgroundColor).opacity(AppSettings.shared.windowOpacity), in: glassShape)
+            .background(Color(nsColor: .windowBackgroundColor).opacity(fixedOpacity ?? AppSettings.shared.windowOpacity), in: glassShape)
             .glassEffect(.regular, in: glassShape)
             .overlay(glassShape.strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5))
             .padding(Self.margin)
@@ -487,13 +489,14 @@ private struct GlassModalContainer<Content: View>: View {
 /// Per tornare allo sheet: `ContentView.swift.prima-pannello-eliminazione`.
 enum GlassModalPresenter {
     /// `window`: finestra su cui centrare il pannello (per esempio quella delle Impostazioni); predefinita: la finestra principale.
-    @MainActor static func run<Content: View>(over window: NSWindow? = nil, _ build: (_ close: @escaping () -> Void) -> Content) {
+    /// `opacity`: opacità fissa dello sfondo (nil = quella delle Impostazioni); il Custom Wizard ne usa una fissa per leggersi sempre bene.
+    @MainActor static func run<Content: View>(over window: NSWindow? = nil, opacity: Double? = nil, _ build: (_ close: @escaping () -> Void) -> Content) {
         let panel = GlassPanel(contentRect: NSRect(x: 0, y: 0, width: 400, height: 200),
                                styleMask: [.borderless], backing: .buffered, defer: false)
         panel.titlebarAppearsTransparent = true
         panel.titleVisibility = .hidden
         QuitDialogView.makeGlassPanel(panel)
-        let host = NSHostingView(rootView: GlassModalContainer(content: build({ NSApp.stopModal() })))
+        let host = NSHostingView(rootView: GlassModalContainer(content: build({ NSApp.stopModal() }), fixedOpacity: opacity))
         host.safeAreaRegions = []
         panel.contentView = host
         let size = host.fittingSize

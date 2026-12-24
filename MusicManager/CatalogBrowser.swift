@@ -223,6 +223,12 @@ struct CatalogBrowser<Track: CatalogTrack>: View {
         let fixArtwork: () -> Void
         /// «Trova simili» sui brani indicati (nil = voce non offerta).
         var findSimilar: (([Track]) -> Void)? = nil
+        /// PowerSong (2.6, Custom Wizard): segna o toglie il segno ai brani indicati (nil = voce non offerta).
+        var togglePowerSong: ((Set<Track.ID>) -> Void)? = nil
+        /// Tutti i brani indicati sono già PowerSong dell'utente attivo (decide se la voce segna o toglie).
+        var allPowerSongs: ((Set<Track.ID>) -> Bool)? = nil
+        /// Il brano è una PowerSong, anche se è segnato in un'altra libreria (icona nella colonna della copertina; nil = nessuna icona).
+        var isPowerSong: ((Track) -> Bool)? = nil
     }
 
     let tracks: [Track]
@@ -354,6 +360,10 @@ struct CatalogBrowser<Track: CatalogTrack>: View {
     /// e dispositivo usano solo quelle già in cache (`ArtistThumbnailService.cachedThumbnail`).
     var downloadsArtistThumbnails = false
     @State private var genreKey: String?
+    /// Filtro «solo PowerSong» (2.6, scheda Brani). Un brano a cui si toglie il segno mentre il filtro è attivo resta in elenco
+    /// (`powerSongKept`, sicurezza per chi sbaglia: si può segnare di nuovo subito); si svuota quando il filtro si accende o si spegne.
+    @State private var powerSongOnly = false
+    @State private var powerSongKept: Set<Track.ID> = []
     @State private var genreList: [GenreEntry] = []
     struct GenreEntry: Hashable { let key: String; let name: String; let count: Int }
     /// Ricerca della Custom Playlist: indipendente da quella di Playlist/Artisti/Album/Brani e valida solo dentro la Custom.
@@ -477,6 +487,8 @@ struct CatalogBrowser<Track: CatalogTrack>: View {
         var start: String
         var crossings: [Int] = []
         var finish = false
+        /// Brano che suona al minuto del ritardo iniziale: quello che «potrebbe» coincidere con il passaggio sotto lo Start (stima).
+        var gate = false
         var help = ""
     }
     private struct PaceSegment { let dist: Double; let sec: Double }
@@ -860,6 +872,13 @@ struct CatalogBrowser<Track: CatalogTrack>: View {
         }
         return out
     }
+    /// PacePro attivo nella finestra principale («Km per brano» acceso e almeno una frazione valida): tempo di gara, ritardo e nome del profilo.
+    private var activePaceInfo: ActivePaceInfo? {
+        let segments = paceSegments()
+        guard customShowKm, !segments.isEmpty else { return nil }
+        return ActivePaceInfo(raceSeconds: segments.reduce(0.0) { $0 + $1.dist * $1.sec }, delaySeconds: paceDelaySeconds, name: activePresetName,
+                              distance: segments.reduce(0.0) { $0 + $1.dist }, unit: customPaceUnit)
+    }
     private var paceDelaySeconds: Double { max(0, (Self.parseKm(customPaceDelay) ?? 0) * 60) }
     /// Km raggiunto dopo `t` secondi di gara (nil prima del via non si usa; nil dopo il traguardo).
     private static func raceKm(at t: Double, _ segs: [PaceSegment]) -> Double? {
@@ -1172,8 +1191,9 @@ struct CatalogBrowser<Track: CatalogTrack>: View {
                         if !compactPane { Text(c.title).lineLimit(1).minimumScaleFactor(0.85) }
                     }
                     .help(c.title)
+                    .foregroundStyle(category == c && extraTab?.isSelected != true ? settings.chromeOnHighlightColor : Color.primary)
                     .frame(width: width, height: 24)
-                    .background(category == c && extraTab?.isSelected != true ? Color.primary.opacity(0.14) : Color.clear,
+                    .background(category == c && extraTab?.isSelected != true ? settings.chromeHighlightColor : Color.clear,
                                 in: RoundedRectangle(cornerRadius: 6))
                     .contentShape(Rectangle())
                 }
@@ -1193,8 +1213,9 @@ struct CatalogBrowser<Track: CatalogTrack>: View {
                     .help(extra.title)
                     // La scheda extra si adatta al testo (con un po' d'aria ai lati) invece di avere la larghezza fissa delle altre.
                     .padding(.horizontal, compactPane ? 0 : 10)
+                    .foregroundStyle(extra.isSelected ? settings.chromeOnHighlightColor : Color.primary)
                     .frame(minWidth: width, minHeight: 24)
-                    .background(extra.isSelected ? Color.primary.opacity(0.14) : Color.clear,
+                    .background(extra.isSelected ? settings.chromeHighlightColor : Color.clear,
                                 in: RoundedRectangle(cornerRadius: 6))
                     .contentShape(Rectangle())
                 }
@@ -1218,6 +1239,7 @@ struct CatalogBrowser<Track: CatalogTrack>: View {
                     categoryBar
                     // Filtro per genere: attaccato a destra delle schede (Custom compresa), non più sulla riga della ricerca.
                     if genreFilterEnabled, category != .customPlaylist, category != .playlists, !genreList.isEmpty { genreMenu }
+                    if category == .songs, rowMenu?.isPowerSong != nil { powerSongFilterButton }
                     if showsAlbumOrderSwitch, category == .albums { albumOrderButton }
                     // «Artista in evidenza» (2.3 Beta 2): pillola con due pulsanti a sola icona (brano / artista, la scelta resta
                     // evidenziata) e, come terzo segmento, l'ordinamento della Custom Playlist.
@@ -1287,7 +1309,7 @@ struct CatalogBrowser<Track: CatalogTrack>: View {
                 Button { settings.customArtistFirst = artist } label: {
                     Image(systemName: artist ? "person.fill" : "music.note")
                         .frame(width: 30, height: 24)
-                        .background(settings.customArtistFirst == artist ? settings.highlightColor : Color.clear,
+                        .background(settings.customArtistFirst == artist ? settings.chromeHighlightColor : Color.clear,
                                     in: RoundedRectangle(cornerRadius: 6))
                         .contentShape(Rectangle())
                 }
@@ -1309,9 +1331,9 @@ struct CatalogBrowser<Track: CatalogTrack>: View {
         let active = !customSequence.isEmpty || customRollingTime || customShowMid || customShowKm
         return Button { showSequenceEditor.toggle() } label: {
             Image(systemName: "figure.run")
-                .foregroundStyle(active ? Color.black : Color.primary)
+                .foregroundStyle(active ? settings.chromeOnHighlightColor : Color.primary)
                 .frame(width: 30, height: 24)
-                .background(active ? settings.highlightColor : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+                .background(active ? settings.chromeHighlightColor : Color.clear, in: RoundedRectangle(cornerRadius: 6))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1550,7 +1572,7 @@ struct CatalogBrowser<Track: CatalogTrack>: View {
         return Image(systemName: sortIconName(current))
             .foregroundStyle(sortIconColor(current))
             .frame(width: 30, height: 24)
-            .background(current == .random ? settings.highlightColor : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+            .background(current == .random ? settings.chromeHighlightColor : Color.clear, in: RoundedRectangle(cornerRadius: 6))
             .overlay {
                 Menu {
                     ForEach(CustomPlaylistSortOption.allCases.filter { $0 != .random }) { option in
@@ -1587,8 +1609,8 @@ struct CatalogBrowser<Track: CatalogTrack>: View {
     private func sortIconColor(_ option: CustomPlaylistSortOption) -> Color {
         switch option {
         case .manual: return Color.primary
-        case .random: return Color.black
-        case .trackName, .artist, .album: return settings.selectionSolidColor
+        case .random: return settings.chromeOnHighlightColor
+        case .trackName, .artist, .album: return settings.accentColor
         }
     }
 
@@ -1610,7 +1632,7 @@ struct CatalogBrowser<Track: CatalogTrack>: View {
         return HStack(spacing: 2) {
             Button { settings.albumOrder = byDate ? .alphabetical : .dateAdded } label: {
                 Image(systemName: byDate ? "calendar" : "textformat.abc")
-                    .foregroundStyle(byDate ? settings.selectionSolidColor : Color.primary)
+                    .foregroundStyle(byDate ? settings.accentColor : Color.primary)
                     .frame(width: 30, height: 24)
                     .contentShape(Rectangle())
             }
@@ -1622,11 +1644,36 @@ struct CatalogBrowser<Track: CatalogTrack>: View {
         .fixedSize()
     }
 
+    /// «Solo PowerSong» (2.6): pillola a un solo pulsante, come quella dell'ordine degli Album, accanto al filtro per genere. Manubrio
+    /// nel colore di selezione con il filtro attivo.
+    private var powerSongFilterButton: some View {
+        HStack(spacing: 2) {
+            Button {
+                powerSongOnly.toggle()
+                powerSongKept = []
+                PowerSongStore.shared.clearRemovedByPlayer()
+                // Accendendo o spegnendo il filtro non resta nessun brano selezionato: la selezione fatta in un elenco non deve
+                // riapparire (o restare nascosta) nell'altro, e un comando del menu non deve agire su brani che non si vedono.
+                if !selection.isEmpty { selection = [] }
+            } label: {
+                Image(systemName: "dumbbell.fill")
+                    .foregroundStyle(powerSongOnly ? settings.accentColor : Color.primary)
+                    .frame(width: 30, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(powerSongOnly ? t("tooltip_powersong_filter_on") : t("tooltip_powersong_filter"))
+        }
+        .padding(2)
+        .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+        .fixedSize()
+    }
+
     /// Filtro per genere (2.3 Beta 2): stessa pillola dell'ordinamento della Custom (un solo segmento, 30 × 24 pt su fondo tenue), con
     /// l'icona disegnata da noi e il menu trasparente sopra. Icona nera senza filtro, nel colore di selezione con il filtro applicato.
     private var genreMenu: some View {
         let active = genreList.first { $0.key == genreKey }
-        let color: Color = active == nil ? Color.primary : settings.selectionSolidColor
+        let color: Color = active == nil ? Color.primary : settings.accentColor
         return HStack(spacing: 2) {
             Image(systemName: "line.3.horizontal.decrease")
                 .foregroundStyle(color)
@@ -3202,6 +3249,33 @@ struct CatalogBrowser<Track: CatalogTrack>: View {
                     }
                     .disabled(menu.isBusy)
                 }
+                // PowerSong (2.6): segna come PowerSong il brano (o i brani scelti), oppure toglie il segno se
+                // lo sono già tutti.
+                if focusTrack != nil, let toggle = menu.togglePowerSong {
+                    let ids = sendIDs()
+                    // Il menu di ogni riga si costruisce mentre si disegna la lista: il controllo non deve scorrere la libreria
+                    // (con una remota grande bloccava la finestra). Un brano solo: si guarda la riga; più brani: `allPowerSongs` cerca nell'indice dei brani, senza scorrerli.
+                    let allMarked: Bool = {
+                        guard !ids.isEmpty else { return false }
+                        if ids.count == 1, let focus = focusTrack, ids.contains(focus.id) { return menu.isPowerSong?(focus) ?? false }
+                        return menu.allPowerSongs?(ids) ?? false
+                    }()
+                    Button {
+                        if powerSongOnly, allMarked { powerSongKept.formUnion(ids) }   // «Togli» con il filtro attivo: resta in elenco
+                        toggle(ids)
+                        selection.subtract(ids)   // fatto il comando la selezione non serve più (non resta niente di selezionato, nemmeno se poi il filtro lo nasconde)
+                    } label: {
+                        let title = allMarked
+                            ? (ids.count > 1 ? t("menu_powersong_remove_n", ids.count) : t("menu_powersong_remove"))
+                            : (ids.count > 1 ? t("menu_powersong_add_n", ids.count) : t("menu_powersong_add"))
+                        // «Togli»: manubrio vuoto; «Segna»: manubrio pieno. Sono simboli di sistema, quindi il menu li colora come le altre voci
+                        // (colore dell'interfaccia scelto in Impostazioni, bianco quando la voce è evidenziata). Un'immagine disegnata a mano
+                        // (il manubrio barrato, `PowerSongIcon.slashed`) nel menu resta nera: lo si usa solo nel player.
+                        Label(title, systemImage: allMarked ? "dumbbell" : "dumbbell.fill")
+                            .labelStyle(.titleAndIcon)
+                    }
+                    .disabled(ids.isEmpty)
+                }
                 // «Mostra in playlist»: sottomenu con le playlist che contengono il brano; assente se non ce n'è nessuna.
                 if let membershipTrack, let lookup = playlistsContainingTrack {
                     let inPlaylists = lookup(membershipTrack)
@@ -3411,6 +3485,15 @@ struct CatalogBrowser<Track: CatalogTrack>: View {
                     else if let km = Self.raceKm(at: t0, segs) { text = Self.kmText(km) + (compactPane ? "" : " " + customPaceUnit) }
                     paceBuilt[e.id] = PaceRowInfo(start: text)
                 }
+                // Start: il brano che suona al minuto del ritardo iniziale (il tempo reale tra l'ingresso in griglia e il via varia da gara a gara).
+                if delay > 0 {
+                    var jg = 0
+                    while jg < all.count, ends[jg] <= delay { jg += 1 }
+                    if jg < all.count, starts[jg] <= delay {
+                        paceBuilt[all[jg].id]?.gate = true
+                        paceBuilt[all[jg].id]?.help = t("custom_pace_gate_help", formatDuration(delay))
+                    }
+                }
                 var j = 0
                 if totalKm >= 1 {
                     for k in 1...Int(totalKm) {
@@ -3484,6 +3567,18 @@ struct CatalogBrowser<Track: CatalogTrack>: View {
                 Text(customPlaylistHeaderText(config.entries.map(\.track)))
                     .font(.caption).foregroundStyle(.secondary)
                     .monospacedDigit()
+                // Custom Wizard (2.6): compone la playlist per durata e BPM. Simbolo grande e nel colore primario (nero in tema
+                // chiaro, bianco in scuro), ma con altezza di layout fissa: la riga del titolo non si alza, il disegno sporge solo in
+                // verticale nello spazio del `padding`.
+                Button { config.onWizard(activePaceInfo) } label: {
+                    Image(systemName: "wand.and.stars")
+                        .font(.system(size: 22, weight: .regular))
+                        .foregroundStyle(Color.primary)
+                        .frame(width: 28, height: 16)
+                }
+                    .buttonStyle(.borderless)
+                    .disabled(config.isBusy)
+                    .help(t("wizard_help_wand"))
             }
             .padding(.vertical, 4)
 
@@ -3535,7 +3630,8 @@ struct CatalogBrowser<Track: CatalogTrack>: View {
                     .listRowBackground(customRowBackground(selected: customPlaylistSelection.contains(entry.id),
                                                            finish: entry.id == finishID,
                                                            mid: customShowMid && entry.id == midID,
-                                                           tinted: !pattern.isEmpty && (numbering[entry.id]?.group ?? 0) % 2 == 1))
+                                                           tinted: !pattern.isEmpty && (numbering[entry.id]?.group ?? 0) % 2 == 1,
+                                                           power: rowMenu?.isPowerSong?(entry.track) ?? false))
                 }
                 // Il riordino è disattivato mentre si filtra con la ricerca (indici non corrispondenti).
                 .onMove(perform: customQuery.isEmpty ? { source, destination in
@@ -3571,10 +3667,11 @@ struct CatalogBrowser<Track: CatalogTrack>: View {
 
     /// Sfondo di una riga della Custom: colore di selezione, oppure (con una sequenza attiva) un velo sui blocchi alterni, oppure nulla.
     @ViewBuilder
-    private func customRowBackground(selected: Bool, finish: Bool, mid: Bool, tinted: Bool) -> some View {
+    private func customRowBackground(selected: Bool, finish: Bool, mid: Bool, tinted: Bool, power: Bool = false) -> some View {
         if selected { rowHighlight(settings.highlightColor) }
         else if finish { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.green.opacity(0.22)).padding(.horizontal, 4) }
         else if mid { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.orange.opacity(0.22)).padding(.horizontal, 4) }
+        else if power { RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(colorScheme == .dark ? 0.20 : 0.14)) }   // PowerSong: stesso sfondo del Wizard
         else if tinted { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.secondary.opacity(0.10)).padding(.horizontal, 4) }
         else { Color.clear }
     }
@@ -3724,7 +3821,8 @@ struct CatalogBrowser<Track: CatalogTrack>: View {
                 }
                 .font(.system(size: 14))
                 .frame(width: 20)
-                ArtworkOriginIcon(track: track, provider: originProvider, version: artworkRevision)
+                ArtworkOriginIcon(track: track, provider: originProvider, version: artworkRevision,
+                                  isPowerSong: rowMenu?.isPowerSong?(track) ?? false)
                 if !selectionOnLeft, let onDevice = isOnDeviceCheck {
                     // Spazio fisso, così le icone restano allineate anche per i brani non ancora inviati.
                     Group {
@@ -3778,6 +3876,12 @@ struct CatalogBrowser<Track: CatalogTrack>: View {
                 HStack(spacing: 4) {
                     // Colonna di larghezza fissa (anche vuota) per «km N» e la bandierina: le altre icone non si spostano da una riga all'altra.
                     HStack(spacing: 3) {
+                        if paceInfo.gate {
+                            Image(systemName: "flag.fill")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(Color.orange)
+                                .frame(height: 16)
+                        }
                         if paceInfo.finish {
                             Image(systemName: "flag.checkered")
                                 .font(.system(size: 17, weight: .semibold))
@@ -3806,7 +3910,7 @@ struct CatalogBrowser<Track: CatalogTrack>: View {
             if let durationText {
                 // «Tempo progressivo» (Custom Playlist): al posto della durata, l'istante in cui parte il brano.
                 Text(durationText)
-                    .font(.caption.monospacedDigit()).foregroundStyle(rowSelected ? Color.primary : settings.selectionSolidColor)   // sulla riga selezionata il fondo ha il colore scelto dall'utente: serve un colore a contrasto
+                    .font(.caption.monospacedDigit()).foregroundStyle(rowSelected ? Color.primary : settings.accentColor)   // sulla riga selezionata il fondo ha il colore scelto dall'utente: serve un colore a contrasto
                     // Larghezza fissa, sufficiente per «h:mm:ss»: al passaggio dell'ora («59:59» → «1:00:32») la colonna non si allarga
                     // e le colonne a sinistra (km, «km N», ripetizioni) non si spostano.
                     // Oltre le 10 ore («hh:mm:ss», caso limite): si stringe la spaziatura tra i caratteri invece di andare a capo o allargare;
@@ -3980,7 +4084,16 @@ struct CatalogBrowser<Track: CatalogTrack>: View {
     // dell'artista; Playlist → qualsiasi etichetta (titolo del brano, artista, album) oltre al nome della playlist.
     private var filteredSongs: [Track] {
         let scoped = scopedTracks
-        let base = query.isEmpty ? scoped : scoped.filter { $0.title.localizedCaseInsensitiveContains(query) }
+        var base = query.isEmpty ? scoped : scoped.filter { $0.title.localizedCaseInsensitiveContains(query) }
+        // Solo PowerSong: i brani segnati (anche in un'altra libreria) e quelli a cui il segno è stato appena tolto.
+        if powerSongOnly, let isPower = rowMenu?.isPowerSong {
+            // `Track.ID` è generico: gli id tolti dal player (stringhe) si aggiungono solo se hanno lo stesso tipo.
+            var kept = powerSongKept
+            for id in PowerSongStore.shared.removedByPlayer {
+                if let key = id as? Track.ID { kept.insert(key) }
+            }
+            base = base.filter { kept.contains($0.id) || isPower($0) }
+        }
         return onlyWithoutCover ? base.filter { coverScan[$0.id] == true } : base
     }
 
@@ -4061,7 +4174,8 @@ struct CatalogBrowser<Track: CatalogTrack>: View {
     /// Con «solo senza copertina» il risultato dipende dalla scansione in corso: nessuna memoria.
     private var sortedFilteredSongs: [Track] {
         if onlyWithoutCover { return filteredSongs.sortedAlphabeticallyByTitle() }
-        let key = derivedKey
+        // Con «solo PowerSong» l'elenco dipende anche dall'archivio delle PowerSong (revisione) e dai brani appena tolti.
+        let key = derivedKey + (powerSongOnly ? "|ps:\(PowerSongStore.shared.revision):\(powerSongKept.count)" : "")
         if derived.songsKey == key { return derived.songs }
         let perfStart = Date()
         let value = filteredSongs.sortedAlphabeticallyByTitle()
@@ -4139,6 +4253,9 @@ struct CustomPlaylistConfig<Track: CatalogTrack> {
     let onSendToWatch: () -> Void
     let onSaveToAppleMusic: () -> Void
     let isBusy: Bool
+    /// Apre la finestra del Custom Wizard (bacchetta magica nell'intestazione).
+    /// Riceve il PacePro attivo nella finestra principale (nil se non c'è) per proporne la durata nel Wizard.
+    let onWizard: (ActivePaceInfo?) -> Void
 }
 
 /// Criterio del menu "Ordina per" nella scheda Custom Playlist. "Manuale" (scelta predefinita, e
@@ -4427,7 +4544,10 @@ private struct ArtworkThumbnail<Track: CatalogTrack>: View {
 }
 
 
-/// Icona che dice se la copertina è del brano (verde) o arriva solo dalla cache di Musica (grigio scuro).
+/// Colonna dell'origine della copertina (2.6: a doppio uso con le PowerSong). Mostra l'icona solo quando l'origine è
+/// un'eccezione: copertina solo nella cache di Musica o nella cache di Music Manager (cioè non dentro il file). Con la
+/// copertina nel file la colonna resta vuota, perché la miniatura già dice che c'è. Se il brano è una **PowerSong**
+/// compare il manubrio, che prende il posto di qualunque icona di origine.
 extension Color {
     /// Colore neutro delle icone di stato informative (acquistato, origine copertina, in playlist): segue il tema ed è
     /// leggibile anche sulla riga selezionata. Il colore resta solo per ciò che conta (già sul dispositivo, avvisi).
@@ -4438,16 +4558,21 @@ struct ArtworkOriginIcon<Track: CatalogTrack>: View {
     let track: Track
     let provider: (Track) async -> ArtworkOrigin
     let version: Int
+    /// Il brano è una PowerSong dell'utente attivo: il manubrio sostituisce l'icona dell'origine.
+    var isPowerSong = false
 
     @State private var origin: ArtworkOrigin = .none
 
     var body: some View {
         Group {
+            if isPowerSong {
+                Image(systemName: "dumbbell.fill")
+                    .foregroundStyle(Color.statusNeutral)
+                    .help(t("powersong_help"))
+            } else {
             switch origin {
             case .own:
-                Image(systemName: "photo.badge.checkmark")
-                    .foregroundStyle(Color.statusNeutral)
-                    .help(t("artwork_origin_own"))
+                Color.clear   // copertina nel file: nessuna icona (la miniatura è già l'informazione)
             case .musicCache:
                 Image(systemName: "photo.badge.arrow.down")
                     .foregroundStyle(Color.statusNeutral)
@@ -4458,6 +4583,7 @@ struct ArtworkOriginIcon<Track: CatalogTrack>: View {
                     .help(t("artwork_origin_gmm"))
             case .none:
                 Color.clear
+            }
             }
         }
         .font(.system(size: 14))
