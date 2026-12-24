@@ -1912,9 +1912,18 @@ private struct KeywordTagField: View {
     /// Pausa dopo lo spazio finale prima di creare la capsula.
     private static let commitDelay: UInt64 = 900_000_000
 
-    var body: some View {
+    private var borderColor: Color { focused ? settings.accentColor : Color.primary.opacity(0.2) }
+
+    private var helpText: String {
         let tags = model.keywordTags
-        KeywordFieldLayout {
+        if tags.isEmpty { return help }
+        return tags.joined(separator: ", ") + "\n\n" + help
+    }
+
+    // Il corpo è diviso in tre parti: una catena unica di modificatori può far scadere il controllo dei tipi sul compilatore della CI.
+    private var fieldContent: some View {
+        let tags = model.keywordTags
+        return KeywordFieldLayout {
             ForEach(tags.indices, id: \.self) { i in tag(tags[i], index: i) }
             // Varianti «+1»…«+N» (le capsule più vecchie nascoste): il layout mostra solo quella giusta.
             ForEach(tags.indices, id: \.self) { i in
@@ -1930,13 +1939,21 @@ private struct KeywordTagField: View {
                 .focused($focused)
                 .onSubmit { model.commitKeywordDraft() }
         }
-        .padding(.horizontal, 8).padding(.vertical, 3)
-        .frame(maxWidth: .infinity, minHeight: 24)
-        .background(Color(nsColor: .textBackgroundColor).opacity(0.6), in: RoundedRectangle(cornerRadius: 5))
-        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(focused ? settings.accentColor : Color.primary.opacity(0.2), lineWidth: focused ? 2 : 1))
-        .contentShape(Rectangle())
-        .onTapGesture { focused = true }
-        .help(tags.isEmpty ? help : tags.joined(separator: ", ") + "\n\n" + help)
+    }
+
+    private var framedField: some View {
+        fieldContent
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .frame(maxWidth: .infinity, minHeight: 24)
+            .background(Color(nsColor: .textBackgroundColor).opacity(0.6), in: RoundedRectangle(cornerRadius: 5))
+            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(borderColor, lineWidth: focused ? 2 : 1))
+            .contentShape(Rectangle())
+            .onTapGesture { focused = true }
+            .help(helpText)
+    }
+
+    var body: some View {
+        framedField
         .onChange(of: model.keywordDraft) { _, text in draftChanged(text) }
         .onChange(of: focused) { _, isFocused in
             if isFocused {
@@ -1972,7 +1989,8 @@ private struct KeywordTagField: View {
     }
 
     private func tag(_ text: String, index: Int) -> some View {
-        HStack(spacing: 3) {
+        let tint: Color = Color.keywordScope(artist: model.keywordInArtist).opacity(colorScheme == .dark ? 0.5 : 0.18)
+        return HStack(spacing: 3) {
             Text(text).font(.system(size: 11)).lineLimit(1)
             Button { model.removeKeyword(index) } label: {
                 Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundStyle(Color.wizardSecondary)
@@ -1982,7 +2000,7 @@ private struct KeywordTagField: View {
         .fixedSize()
         .padding(.leading, 7).padding(.trailing, 6).padding(.vertical, 1)
         // Tinta tenue: 18 % in tema chiaro, 50 % in tema scuro (sul fondo scuro il 18 % quasi non si vede).
-        .background(Capsule().fill(Color.keywordScope(artist: model.keywordInArtist).opacity(colorScheme == .dark ? 0.5 : 0.18)))
+        .background(Capsule().fill(tint))
     }
 
     /// Virgola = conferma subito (quello che precede); spazio finale = conferma dopo una breve pausa, se non si continua a scrivere.
